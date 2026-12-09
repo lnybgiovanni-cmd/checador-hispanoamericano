@@ -274,7 +274,7 @@
   };
   const D = () => S.data || { maestros: [], dispositivos: [], dias: [], ajustes: [], inhabiles: [], config: {}, ips_recientes: [], hoy: keyOf(new Date()) };
   const cfg = () => { const c = D().config || {}; return { escuela: c.escuela || 'Secundaria Colegio Hispanoamericano', tolerancia: Number.isFinite(+c.tolerancia) ? +c.tolerancia : 10,
-    razonSocial: c.razon_social || '', rfc: c.rfc || '', registroPatronal: c.registro_patronal || '', domicilio: c.domicilio || '', ips: c.ips_permitidas || [] }; };
+    razonSocial: c.razon_social || '', rfc: c.rfc || '', registroPatronal: c.registro_patronal || '', domicilio: c.domicilio || '', ips: c.ips_permitidas || [], excel_clave: c.excel_clave || '' }; };
   const maestrosList = (incluirBajas = true) => D().maestros.filter(m => incluirBajas || !m.baja).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const maestroById = id => D().maestros.find(m => m.id === id);
   const esAdmin = () => !!(S.yo && S.yo.rol === 'admin');
@@ -726,7 +726,7 @@
           <label class="f" style="flex-direction:row;align-items:center;gap:6px;padding-bottom:8px"><input type="checkbox" name="j" ${d.j ? 'checked' : ''}> Justificado</label>
           <label class="f grow" style="min-width:220px">Motivo (obligatorio)<input type="text" name="motivo" required value="${esc(d.nota)}" placeholder="Ej. permiso, olvidó su celular, incapacidad…"></label>
           <div class="row"><button class="btn primary sm" type="submit" ${S.busy ? 'disabled' : ''}>Guardar</button><button class="btn sm" type="button" data-act="cancelEdit">Cancelar</button>${d.ajustado ? `<button class="btn sm danger" type="button" data-act="rmAjuste" data-k="${d.k}">Quitar corrección</button>` : ''}</div>
-        </form><div class="muted small" style="margin-top:6px">La corrección queda documentada con su motivo y fecha; los escaneos originales no se borran y aparecen en el Excel.</div></td></tr>`;
+        </form><div class="muted small" style="margin-top:6px">La corrección queda documentada con su motivo y fecha; los escaneos originales no se borran. El Excel solo lleva los escaneos originales; la corrección se consulta aquí y en el Historial.</div></td></tr>`;
     }).join('');
     return `<div class="card"><div class="row between"><div class="row"><button class="btn sm" data-act="back">← Todos</button>
         <div><div style="font-weight:700;font-size:16px">${esc(m.nombre)}${m.baja ? ' <span class="pill p-mute">Baja</span>' : ''}</div><div class="muted small">${variosPatrones() ? esc(nombrePatron(patronById(m.patron_id))) + ' · ' : ''}${m.num_empleado ? 'No. ' + esc(m.num_empleado) + ' · ' : ''}Horario ${esc(m.entrada || '—')}–${esc(m.salida || '—')} · ${(m.dias || [1,2,3,4,5]).map(x => DIAS[x]).join(', ')}</div></div></div>
@@ -805,7 +805,9 @@
       <div class="card"><h2>Ajustes generales</h2><form id="fConfig" class="editgrid">
         <label class="f grow" style="min-width:240px">Nombre del centro de trabajo<input type="text" name="escuela" value="${esc(c.escuela)}"></label>
         <label class="f">Tolerancia de entrada (min)<input type="number" min="0" max="120" name="tolerancia" value="${c.tolerancia}" style="width:110px"></label>
-        <button class="btn primary" type="submit" ${S.busy ? 'disabled' : ''}>Guardar</button></form></div>
+        <label class="f">Contraseña del Excel<input type="text" name="excel_clave" value="${esc(c.excel_clave || '')}" minlength="4" autocomplete="off" style="width:170px"></label>
+        <button class="btn primary" type="submit" ${S.busy ? 'disabled' : ''}>Guardar</button></form>
+        <p class="muted small" style="margin-bottom:0">El Excel se descarga protegido: se puede abrir, leer e imprimir, pero para modificarlo hay que quitar la protección con esta contraseña (Revisar → Desproteger hoja). Solo trae los escaneos tal como se registraron; las correcciones se quedan en el sistema y en su historial.</p></div>
       <div class="card legal"><b>Cumplimiento.</b> Cada escaneo queda en una bitácora con la hora del servidor que no se puede borrar ni modificar. Así se registra electrónicamente el inicio y término de la jornada (art. 132, fr. XXXIV, LFT, obligatorio desde el 1 de enero de 2027) y se conservan los controles de asistencia durante la relación laboral y un año después (art. 804 LFT). Las correcciones del contador se guardan aparte, con motivo y fecha. Para que el registro haga prueba plena, recaba la conformidad del maestro: el Excel trae una columna de firma en cada quincena, y conviene incluir el uso del checador en el contrato o reglamento interior.</div>`;
   }
 
@@ -868,17 +870,17 @@
     ];
   }
   function excelAoA(pt) {
-    const p = S.periodo; const idx = indices();
+    const p = S.periodo; const idx = indices(); idx.aj = {}; // el Excel solo lleva los escaneos tal como se registraron
     const all = maestrosDePeriodo(p, pt.id).map(m => ({ m, r: resumen(m, p, idx) }));
     const res = encabezado(p, pt);
     res.push(['No. empleado', 'Maestro', 'Puesto', 'Horario', 'Días laborables', 'Asistencias', 'Retardos', 'Minutos de retardo', 'Faltas', 'Justificadas', 'Sin salida', 'Salidas anticipadas', 'Horas trabajadas', 'Tiempo extra', 'Firma de conformidad del trabajador']);
     for (const { m, r } of all) res.push([m.num_empleado || '', m.nombre, m.puesto || 'Docente', `${m.entrada || ''}-${m.salida || ''}`, r.t.laborables, r.t.asistencias, r.t.retardos, r.t.minRetardo, r.t.faltas, r.t.justificadas, r.t.sinSalida, r.t.anticipadas, hm(r.t.minutos) || '0:00', hm(r.t.extra) || '0:00', '']);
     res.push([]); res.push(['', '', '', '', '', '', '', '', '', '', '', '', '', 'Firma del patrón o representante:', '']);
     const det = encabezado(p, pt);
-    det.push(['No. empleado', 'Maestro', 'Fecha', 'Día', 'Entrada programada', 'Salida programada', 'Hora de entrada', 'Hora de salida', 'Horas trabajadas', 'Tiempo extra', 'Estado', 'Entrada registrada (escaneo)', 'Salida registrada (escaneo)', 'Corrección', 'Motivo / justificación', 'Fecha de la corrección', 'Corrigió']);
+    det.push(['No. empleado', 'Maestro', 'Fecha', 'Día', 'Entrada programada', 'Salida programada', 'Hora de entrada', 'Hora de salida', 'Horas trabajadas', 'Tiempo extra', 'Estado', 'Observaciones']);
     for (const { m, r } of all) for (const d of r.dias) {
       det.push([m.num_empleado || '', m.nombre, d.k, DIAS[parseKey(d.k).getDay()], d.prog, d.progS, d.e, d.s, d.trabajado != null ? hm(d.trabajado) : '', d.extra ? hm(d.extra) : '',
-        d.estado + (d.sinSalida ? ' / sin salida' : '') + (d.anticipada ? ' / salida anticipada' : ''), d.eOrig, d.sOrig, d.ajustado ? 'Sí' : 'No', d.nota, d.ajTs || '', d.ajPor || '']);
+        d.estado + (d.sinSalida ? ' / sin salida' : '') + (d.anticipada ? ' / salida anticipada' : ''), d.nota]);
     }
     return { res, det, n: all.length };
   }
@@ -897,15 +899,17 @@
     for (const x of partes) {
       const tag = partes.length > 1 ? ' ' + nombrePatron(x.pt) : '';
       const s1 = XLSX.utils.aoa_to_sheet(x.res); s1['!cols'] = [10, 30, 12, 13, 10, 10, 9, 10, 8, 10, 9, 10, 11, 10, 30].map(w => ({ wch: w })); s1['!merges'] = merges;
-      const s2 = XLSX.utils.aoa_to_sheet(x.det); s2['!cols'] = [10, 30, 11, 6, 10, 10, 10, 10, 10, 9, 22, 12, 12, 10, 30, 18].map(w => ({ wch: w })); s2['!merges'] = merges;
+      const s2 = XLSX.utils.aoa_to_sheet(x.det); s2['!cols'] = [10, 30, 11, 6, 10, 10, 10, 10, 10, 9, 22, 30].map(w => ({ wch: w })); s2['!merges'] = merges;
       XLSX.utils.book_append_sheet(wb, s1, hoja('Resumen' + tag));
       XLSX.utils.book_append_sheet(wb, s2, hoja('Entradas' + tag));
     }
     const bit = [[cfg().escuela.toUpperCase()], [`Bitácora de cambios que afectan la quincena del ${periodLabel(p)}`], [], ['Fecha y hora', 'Usuario', 'Cambio']];
-    for (const x of (D().bitacora_periodo || []).slice().reverse()) bit.push([x.ts, x.usuario, x.descripcion]);
+    for (const x of (D().bitacora_periodo || []).filter(x => !String(x.accion || '').startsWith('ajuste')).slice().reverse()) bit.push([x.ts, x.usuario, x.descripcion]);
     if (bit.length === 4) bit.push(['', '', 'Sin cambios registrados para esta quincena.']);
     const s3 = XLSX.utils.aoa_to_sheet(bit); s3['!cols'] = [{ wch: 20 }, { wch: 30 }, { wch: 110 }];
     XLSX.utils.book_append_sheet(wb, s3, hoja('Bitácora'));
+    const clave = cfg().excel_clave || '';
+    if (clave) for (const n of wb.SheetNames) wb.Sheets[n]['!protect'] = { password: clave };
     const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     try { await saveFile(new Blob([buf]), name); S.csvText = null; render(); }
     catch (e) { S.csvText = tsv(); render(); }
@@ -1035,7 +1039,8 @@
       const d = g('baja'); if (!d) return; S.confirmBaja = null;
       await op('maestro_baja', { id: f.dataset.id, fecha: d }, 'Baja registrada. Sus registros se conservan.');
     } else if (f.id === 'fConfig') {
-      await op('config_guardar', { escuela: g('escuela'), tolerancia: parseInt(g('tolerancia'), 10) || 0 }, 'Ajustes guardados');
+      const clave = g('excel_clave'); if (clave && clave.length < 4) { toast('La contraseña del Excel debe tener al menos 4 caracteres'); return; }
+      await op('config_guardar', { escuela: g('escuela'), tolerancia: parseInt(g('tolerancia'), 10) || 0, excel_clave: clave }, 'Ajustes guardados');
     } else if (f.id === 'fIps') {
       const ips = g('ips').split(/[\s,]+/).filter(Boolean);
       await op('ips_guardar', { ips }, ips.length ? 'Red permitida guardada' : 'Se aceptan escaneos desde cualquier red');
@@ -1065,7 +1070,6 @@
   render();
   start();
 })();
-
 </script>
 </body>
 </html>
