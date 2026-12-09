@@ -40,6 +40,8 @@
   .ayuda{text-align:left;background:var(--bg);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:14px;line-height:1.5;color:#3d4a5e}
   .ayuda b{color:var(--ink)}
   .pie{text-align:center;color:#8a96a8;font-size:12px;margin-top:16px}
+  .pasos-act{text-align:left;background:var(--bg);border-radius:12px;padding:12px 14px 12px 32px;margin:14px 0 6px;font-size:15px;line-height:1.55;color:#3d4a5e}
+  .pasos-act li{margin:4px 0}.pasos-act b{color:var(--ink)}
   .frase{margin:16px 0 4px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,#fff8e1,#fdf0e1);border:1px solid #f3d9a6;color:#5a3d00;font-size:16px;line-height:1.5;font-style:italic;text-align:left}
   .frase b{display:block;font-style:normal;font-size:12px;letter-spacing:.06em;color:#b35c00;margin-bottom:4px}
 </style>
@@ -186,21 +188,80 @@
   function sinBoleto() {
     tarjeta('info', '📷', 'ESCANEA EL QR', '<div class="linea">Para registrar tu entrada o tu salida, escanea con la cámara el código QR de la entrada.</div><div class="linea">Cada escaneo sirve una sola vez y por 10 minutos.</div>');
   }
+  // ---------- cuando el Face ID / huella no está activado: el portal guía para activarlo y lo detecta solo ----------
+  const uvpaaAhora = async () => { try { if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) return !!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) {} return null; };
+  const UA = navigator.userAgent;
+  const enApp = /FBAN|FBAV|Instagram|Line\/|WhatsApp|Snapchat|TikTok|; wv\)/i.test(UA);
+  const marca = /SM-|Samsung/i.test(UA) ? 'samsung' : /Redmi|Xiaomi|POCO|\bMi \d|M2\d{3}/i.test(UA) ? 'xiaomi' : /HUAWEI|HONOR/i.test(UA) ? 'huawei' : /moto|Motorola|XT\d{4}/i.test(UA) ? 'motorola' : /CPH\d|OPPO|RMX\d|realme/i.test(UA) ? 'oppo' : 'android';
+  function pasosActivar() {
+    if (esIOS) return `<ol class="pasos-act"><li>Sal un momento de esta página (no la cierres) y abre <b>Ajustes</b> ⚙️.</li>
+      <li>Entra a <b>Face ID y código</b> (en iPhone con botón de inicio: <b>Touch ID y código</b>).</li>
+      <li>Si te lo pide, toca <b>Activar código</b> y crea tu código de 6 números.</li>
+      <li>Toca <b>Configurar Face ID</b> (o <b>Agregar una huella</b>) y sigue las indicaciones.</li>
+      <li>Regresa a Safari: <b>esta página lo detecta sola</b>.</li></ol>`;
+    const ruta = { samsung: 'Ajustes → <b>Seguridad y privacidad</b> → <b>Datos biométricos</b> → <b>Huellas digitales</b> (o Reconocimiento facial)',
+      xiaomi: 'Ajustes → <b>Huella digital, datos faciales y bloqueo de pantalla</b> → <b>Desbloqueo con huella digital</b>',
+      huawei: 'Ajustes → <b>Datos biométricos y contraseña</b> → <b>Huella digital</b>',
+      motorola: 'Ajustes → <b>Seguridad</b> → <b>Desbloqueo con huella digital</b> (o Desbloqueo facial)',
+      oppo: 'Ajustes → <b>Contraseña y biometría</b> → <b>Huella digital</b>',
+      android: 'Ajustes → <b>Seguridad</b> (o Seguridad y privacidad) → <b>Huella digital</b> (o Desbloqueo facial)' }[marca];
+    return `<ol class="pasos-act"><li>Sal un momento de esta página (no la cierres) y abre <b>Ajustes</b> ⚙️ del celular.</li>
+      <li>Ve a ${ruta}.</li><li>Si te lo pide, primero crea un <b>PIN o patrón</b> de bloqueo de pantalla.</li>
+      <li>Registra tu huella (o tu rostro) siguiendo las indicaciones.</li><li>Regresa a Chrome: <b>esta página lo detecta sola</b>.</li></ol>`;
+  }
+  let vigilando = null;
+  function dejarDeVigilar() { if (vigilando) { clearInterval(vigilando); vigilando = null; } document.removeEventListener('visibilitychange', revisarActivado); window.removeEventListener('focus', revisarActivado); }
+  async function revisarActivado(manual) {
+    const uv = await uvpaaAhora();
+    if (uv === true) {
+      dejarDeVigilar();
+      tarjeta('ok', '✓', '¡LISTO, YA ESTÁ ACTIVADO!', `<div class="linea">Tu celular ya puede confirmar tu identidad con ${NOMBRE_BIO}.</div>
+        <div class="linea" style="font-size:14px">Toca el botón; tu celular te pedirá guardarlo para el checador (solo esta vez).</div>
+        <button class="btn" id="btnOtra">Continuar con mi registro</button>`);
+      document.getElementById('btnOtra').onclick = reintentar;
+    } else if (manual === true) {
+      const st = document.getElementById('estadoAct');
+      if (st) st.innerHTML = '⚠️ Todavía no aparece activado. Revisa que hayas registrado tu ' + (esIOS ? 'rostro o huella y que tengas código' : 'huella o rostro y que tengas PIN o patrón') + '.';
+    }
+  }
+  function asistenteActivar() {
+    tarjeta('warn', '🔐', 'ACTIVA TU ' + (esIOS ? 'FACE ID' : 'HUELLA'), `<div class="linea">Para checar, el colegio pide confirmar que eres tú con el desbloqueo de tu celular. <b>Tu celular no lo tiene activado.</b> Actívalo en un minuto:</div>
+      ${pasosActivar()}
+      <div class="gps" id="estadoAct">⏳ Esperando a que lo actives… (revisamos solos cuando regreses)</div>
+      <button class="btn" id="btnYa">Ya lo activé, comprobar</button>
+      <button class="btn sec" id="btnNoTiene">Mi celular no tiene ${esIOS ? 'Face ID ni Touch ID' : 'huella ni reconocimiento facial'}</button>
+      <div class="linea" style="font-size:13px;opacity:.8;margin-top:12px">Por seguridad, ninguna página puede activarlo por ti: se hace en los Ajustes del celular. El registro del QR sirve 10 minutos; si se vence, vuelve a escanear.</div>`);
+    document.getElementById('btnYa').onclick = () => revisarActivado(true);
+    document.getElementById('btnNoTiene').onclick = () => { dejarDeVigilar(); reportarSinBio('no_tiene'); };
+    dejarDeVigilar();
+    document.addEventListener('visibilitychange', revisarActivado); window.addEventListener('focus', revisarActivado);
+    vigilando = setInterval(() => { if (!document.hidden) revisarActivado(); }, 3000);
+  }
+  function navegadorNoCompatible() {
+    tarjeta('warn', '🌐', 'ABRE EL QR EN ' + (esIOS ? 'SAFARI' : 'CHROME'), `<div class="linea">${enApp ? 'Abriste el checador dentro de otra aplicación (WhatsApp, Facebook u otra), y ahí no se puede usar el Face ID / huella.' : 'Este navegador no permite usar Face ID / huella.'}</div>
+      <div class="ayuda"><b>Qué hacer:</b><br>1. Cierra esta pantalla.<br>2. Abre la <b>cámara</b> del celular y escanea otra vez el QR de la entrada.<br>3. Cuando aparezca el aviso, ábrelo en <b>${esIOS ? 'Safari' : 'Chrome'}</b>.</div>
+      <button class="btn sec" id="btnNoTiene">Mi celular no tiene ${esIOS ? 'Face ID ni Touch ID' : 'huella'}</button>`);
+    document.getElementById('btnNoTiene').onclick = () => reportarSinBio('navegador');
+  }
   async function pantallaSinBio(error) {
     tarjeta('info', '', '', '<div class="spin"></div><div class="linea">Revisando tu celular…</div>'); app.querySelector('.icon').remove();
-    const uv = await uvpaaP;
-    if (uv === true && bioSoportado()) {  // sí lo tiene: no se manda a autorizar
+    const uv = await uvpaaAhora();
+    if (uv === true && bioSoportado()) {  // sí lo tiene activado: no se manda a autorizar
       tarjeta('warn', '🔒', 'TU CELULAR SÍ TIENE FACE ID / HUELLA', `<div class="linea">La prueba indica que tu celular sí puede confirmar tu identidad. Toca “Intentar de nuevo” y sigue las indicaciones de tu celular.</div>
         <div class="linea" style="font-size:14px">Si cambiaste tu rostro o tu huella, o cambiaste de celular, pide al contador que restablezca tu Face ID / huella.</div>
         <button class="btn" id="btnOtra">Intentar de nuevo</button>`);
       document.getElementById('btnOtra').onclick = reintentar; return;
     }
+    if (!bioSoportado() || enApp) { navegadorNoCompatible(); return; }
+    asistenteActivar();   // la función existe en el navegador pero no está activada en el celular
+  }
+  async function reportarSinBio(error) {
+    tarjeta('info', '', '', '<div class="spin"></div><div class="linea">Avisando al contador…</div>'); app.querySelector('.icon').remove();
+    const uv = await uvpaaAhora();
     let avisado = false;
     try { const j = await api({ accion: 'chk_sin_bio', t: T, prueba: { api: bioSoportado(), uvpaa: uv, error: error || '' } }); avisado = !!(j.r && j.r.ok); } catch (e) {}
-    tarjeta('info', '🔒', 'TU CELULAR NO TIENE FACE ID NI HUELLA', `<div class="linea">Revisamos tu celular y no tiene ${esIOS ? 'Face ID ni Touch ID' : 'huella ni reconocimiento facial'} disponible para el checador.</div>
-      ${avisado ? '<div class="linea"><b>Ya le avisamos al contador.</b> Cuando te autorice, vuelve a escanear el QR y podrás checar sin Face ID (solo con tu ubicación).</div>' : '<div class="linea">Avísale al contador para que te autorice a checar sin Face ID.</div>'}
-      <div class="ayuda"><b>Si tu celular sí tiene esa función pero está apagada:</b><br>${esIOS ? 'Ajustes → <b>Face ID y código</b> (o Touch ID y código) → configura tu rostro o tu huella. Abre esta página en <b>Safari</b>.'
-        : 'Ajustes → <b>Seguridad</b> (o Pantalla de bloqueo) → configura tu <b>huella</b> o tu <b>rostro</b>. Abre esta página en <b>Chrome</b>.'} Luego vuelve a escanear el QR.</div>`);
+    tarjeta('info', '🔒', 'SE LE AVISÓ AL CONTADOR', `<div class="linea">Tu celular no tiene ${esIOS ? 'Face ID ni Touch ID' : 'huella ni reconocimiento facial'} disponible para el checador.</div>
+      ${avisado ? '<div class="linea"><b>El contador revisará tu caso.</b> Cuando te autorice, vuelve a escanear el QR y podrás checar sin Face ID (solo con tu ubicación).</div>' : '<div class="linea">No se pudo enviar el aviso (el registro se venció). Vuelve a escanear el QR o avísale al contador en persona.</div>'}`);
   }
   function reintentar() { resultado = null; info = null; tarjeta('info', '', '', '<div class="spin"></div><div class="linea">Preparando…</div>'); app.querySelector('.icon').remove(); cargar(); }
   function pintar() {
