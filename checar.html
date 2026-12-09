@@ -14,8 +14,8 @@
   html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
   .top{background:var(--c1);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 18px 18px;display:flex;align-items:center;gap:12px;position:relative;overflow:hidden}
   .top:after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--c2)}
-  .logo{width:54px;height:54px;border-radius:50%;background:#fff;flex:none;overflow:hidden}
-  .logo img{width:100%;height:100%;object-fit:contain;padding:3px}
+  .logo{width:66px;height:66px;border-radius:50%;background:#fff;flex:none;overflow:hidden}
+  .logo img{width:100%;height:100%;object-fit:contain}
   .top h1{font-size:18px;margin:0;line-height:1.2;letter-spacing:.02em}
   .top .sub{font-size:13px;opacity:.85}
   main{max-width:460px;margin:0 auto;padding:16px 14px calc(24px + env(safe-area-inset-bottom))}
@@ -40,10 +40,12 @@
   .ayuda{text-align:left;background:var(--bg);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:14px;line-height:1.5;color:#3d4a5e}
   .ayuda b{color:var(--ink)}
   .pie{text-align:center;color:#8a96a8;font-size:12px;margin-top:16px}
+  .frase{margin:16px 0 4px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,#fff8e1,#fdf0e1);border:1px solid #f3d9a6;color:#5a3d00;font-size:16px;line-height:1.5;font-style:italic;text-align:left}
+  .frase b{display:block;font-style:normal;font-size:12px;letter-spacing:.06em;color:#b35c00;margin-bottom:4px}
 </style>
 </head>
 <body>
-<header class="top"><div class="logo"><img src="assets/logo.webp" alt=""></div><div><h1>COLEGIO HISPANOAMERICANO</h1><div class="sub">Checador de asistencia</div></div></header>
+<header class="top"><div class="logo"><img id="logo" src="assets/logo-general.webp" alt=""></div><div><h1>COLEGIO HISPANOAMERICANO</h1><div class="sub" id="subt">Checador de asistencia</div></div></header>
 <main id="app"><div class="card info"><div class="spin"></div><div class="linea">Cargando…</div></div></main>
 <script>
 (() => {
@@ -111,6 +113,71 @@
       : `<div class="ayuda"><b>Para activar la ubicación en Android:</b><br>1. Toca el <b>candado</b> junto a la dirección de la página → <b>Permisos → Ubicación → Permitir</b>.<br>2. Verifica que la <b>ubicación del celular</b> esté encendida.<br>3. Toca <b>Intentar de nuevo</b>.</div>`;
   }
 
+  // ---------- logo de cada sección ----------
+  const LOGOS = { Babymicky: 'logo-babymicky.webp', Preescolar: 'logo-preescolar.webp', Primaria: 'logo-primaria.webp', Secundaria: 'logo-secundaria.webp' };
+  function ponerLogo(area) {
+    const img = document.getElementById('logo'); img.src = 'assets/' + (LOGOS[area] || 'logo-general.webp');
+    document.getElementById('subt').textContent = area === 'Babymicky' ? 'Maternal Baby Micky · Checador de asistencia' : area === 'Preescolar' ? 'Preescolar Micky · Checador de asistencia'
+      : area === 'Primaria' ? 'Primaria · Checador de asistencia' : area === 'Secundaria' ? 'Secundaria · Checador de asistencia' : 'Checador de asistencia';
+  }
+
+  // ---------- frases para coordinadores ----------
+  const FRASES_ENTRADA = [
+    'Hoy tu forma de organizar le da rumbo a todo un equipo. Que tu primer paso del día sea con calma y con claridad.',
+    'Cada maestro que se siente escuchado por ti enseña mejor. Empieza el día con oído atento.',
+    'Coordinar no es cargar con todo: es lograr que cada quien dé lo mejor. Confía en tu equipo y en ti.',
+    'Detrás de cada clase que fluye hay una buena coordinación. Hoy esa diferencia la haces tú.',
+    'Un día ordenado empieza con una prioridad clara. Elige la tuya y ve por ella.',
+    'Tu ejemplo pesa más que cualquier indicación. Que hoy vean en ti la actitud que quieres en el colegio.',
+    'Los problemas de hoy son oportunidades para mostrar liderazgo. Respira, observa y decide con serenidad.',
+    'Cada alumno que avanza también lleva tu huella, aunque no te vea. Hoy cuenta.',
+    'Una palabra de ánimo a tiempo cambia el día de un maestro. Regala al menos una hoy.',
+    'Lo que planeas con cuidado, el equipo lo ejecuta con seguridad. Haz que hoy sea un buen plan.',
+    'Escuchar antes de resolver es la mitad de la solución. Empieza el día preguntando cómo están.',
+    'Tu responsabilidad es grande porque tu influencia también lo es. Úsala hoy para construir.',
+    'La constancia de todos los días es lo que transforma una escuela. Hoy suma un día más de constancia.',
+    'Hoy no se trata de hacerlo todo, sino de hacer bien lo importante. Enfócate.',
+    'Un buen coordinador convierte el caos en orden y el orden en aprendizaje. Manos a la obra.',
+    'Llegar con buena actitud ya es la mitad del trabajo hecho. ¡Que sea un gran día!',
+    'Las familias confían en el colegio, y el colegio confía en ti. Hoy honras esa confianza.',
+    'Cuida a tu equipo y tu equipo cuidará a los alumnos. Empieza por un saludo sincero.',
+    'Cada decisión que tomes hoy, tómala pensando en los alumnos. Así nunca te equivocas de rumbo.',
+    'La paciencia también es una forma de liderazgo. Que hoy te acompañe en cada conversación.',
+    'Hoy alguien del equipo necesitará tu apoyo. Que te encuentre disponible y con buena cara.',
+    'Lo que hoy acompañas con cuidado, mañana se convierte en logro de todos.'
+  ];
+  const FRASES_SALIDA = [
+    'Hoy sostuviste a un equipo completo. Lo que no salió perfecto también es aprendizaje; descansa con la tranquilidad de haber dado lo mejor.',
+    'Piensa en una cosa que hoy salió bien gracias a ti. Esa es la prueba de que tu trabajo importa.',
+    'Coordinar cansa porque cuidas de muchos. Hoy también cuídate a ti: tu descanso es parte de tu responsabilidad.',
+    'Cada problema que resolviste hoy fue tiempo que un maestro pudo dedicar a sus alumnos. Gracias por eso.',
+    'No todo depende de ti, y aun así hiciste tu parte con compromiso. Eso es suficiente por hoy.',
+    'Lo que sembraste hoy en tu equipo dará fruto aunque no lo veas mañana. Ve a casa en paz.',
+    'Reconoce tu esfuerzo de hoy como reconocerías el de alguien de tu equipo. También lo mereces.',
+    'Un día de trabajo bien hecho no siempre se nota, pero siempre se siente en el colegio.',
+    'Si hoy algo quedó pendiente, mañana tendrás una mirada fresca para resolverlo. Suelta el día.',
+    'Tus decisiones de hoy tuvieron a los alumnos en el centro. Esa es una jornada que vale la pena.',
+    'Escuchaste, organizaste y acompañaste. Esa es la esencia de un buen coordinador.',
+    'El liderazgo también es saber cerrar el día. Agradece lo logrado y deja el cansancio en la puerta.',
+    'Hoy alguien trabajó mejor porque tú estuviste ahí. Llévate ese pensamiento a casa.',
+    'Los errores de hoy son la experiencia de mañana. Lo importante es que no dejaste de intentarlo.',
+    'Tu responsabilidad es grande, pero hoy demostraste que puedes con ella. Bien hecho.',
+    'Termina el día pensando en el equipo que estás construyendo, no solo en las tareas pendientes.',
+    'Cada jornada como la de hoy suma a una escuela mejor. Gracias por tu entrega.',
+    'Hoy diste orden, apoyo y dirección. Ahora date permiso de descansar.',
+    'La huella de un coordinador está en el ambiente del colegio. Hoy lo hiciste un poco mejor.',
+    'Lo que hiciste hoy con paciencia y responsabilidad tiene valor, aunque nadie lo haya dicho. Aquí te lo decimos: gracias.',
+    'Cierra el día con orgullo por lo logrado y con humildad para mejorar mañana.',
+    'Un buen descanso hoy es un mejor liderazgo mañana. Te lo ganaste.'
+  ];
+  const azar = a => a[Math.floor(Math.random() * a.length)];
+  function fraseCoord(estado) {
+    if (!info || info.area !== 'Coordinadores') return '';
+    if (estado === 'entrada') return `<div class="frase"><b>✨ PARA EMPEZAR EL DÍA</b>${esc(azar(FRASES_ENTRADA))}</div>`;
+    if (estado === 'salida' || estado === 'salida_act') return `<div class="frase"><b>🌙 AL CERRAR LA JORNADA</b>${esc(azar(FRASES_SALIDA))}</div>`;
+    return '';
+  }
+
   // ---------- pantallas ----------
   let info = null, enviando = false, resultado = null;
   function tarjeta(cls, icon, titulo, cuerpo) { app.innerHTML = `<div class="card ${cls}"><div class="icon">${icon}</div><div class="titulo">${titulo}</div>${cuerpo}</div>`; }
@@ -150,7 +217,7 @@
     try {
       const j = await api({ accion: 'chk_previo', t: T });
       if (j.r && j.r.estado === 'vencido') { ss.set('chk_t', null); pintarResultado({ r: { estado: 'vencido' } }); return; }
-      info = j;
+      info = j; ponerLogo(j.area);
       if (info.pedir_gps && watchId == null && !fix) iniciarGPS();
       pintar();
     } catch (e) { pintarResultado({ error: e.message }); }
@@ -202,7 +269,7 @@
     const v = vista(j);
     tarjeta(v.t, v.i, v.titulo, `${v.f ? `<div class="fecha">${esc(v.f)}</div>` : ''}
       ${v.nombre ? `<div class="nombre">${esc(v.nombre)}</div>` : ''}${v.grande ? `<div class="grande">${esc(v.grande)}</div>` : ''}
-      ${v.lineas.filter(Boolean).map(l => `<div class="linea">${l}</div>`).join('')}${v.extra || ''}
+      ${v.lineas.filter(Boolean).map(l => `<div class="linea">${l}</div>`).join('')}${v.extra || ''}${fraseCoord(j.r && j.r.estado)}
       ${j.r && j.r.verificado === true ? `<div class="linea" style="font-weight:700;font-size:14px;margin-top:12px">🔒 Verificado con ${NOMBRE_BIO}</div>` : ''}
       ${v.ayuda ? ayudaPermiso() : ''}
       ${v.retry ? '<button class="btn" id="btnOtra">Intentar de nuevo</button>' : ''}`);
