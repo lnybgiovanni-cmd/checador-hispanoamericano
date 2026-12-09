@@ -473,6 +473,149 @@
   const pendientes = () => D().dispositivos.filter(d => !d.maestro_id);
 
   // ---------- render ----------
+  // ---------- buscador y tutorial ----------
+  (() => { // estilos propios del buscador y del tutorial
+    const st = document.createElement('style');
+    st.textContent = `.buscador{position:relative;margin:0 0 14px}
+      .buscador .caja{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:4px 6px 4px 14px;box-shadow:0 2px 10px rgba(20,40,75,.05)}
+      .buscador .caja:focus-within{border-color:var(--brand)}
+      .buscador input{flex:1;border:0 !important;outline:0 !important;font-size:16px;padding:9px 0;background:transparent;min-width:0}
+      .buscador .res{position:absolute;left:0;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px rgba(20,40,75,.18);z-index:40;max-height:70vh;overflow:auto;padding:6px}
+      .buscador .it{display:flex;gap:12px;align-items:flex-start;padding:10px;border-radius:10px;cursor:pointer;width:100%;text-align:left;background:none;border:0;font:inherit;color:inherit}
+      .buscador .it:hover,.buscador .it.on{background:var(--brand-soft)}
+      .buscador .ic{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--bg);font-size:17px}
+      .buscador .tt{font-weight:700}.buscador .ds{font-size:13px;color:var(--muted);margin-top:2px;line-height:1.4}
+      .buscador .grp{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--muted);padding:8px 10px 4px;text-transform:uppercase}
+      .resaltar{outline:3px solid var(--accent) !important;outline-offset:4px;border-radius:10px;animation:resal 1.2s ease-in-out 3}
+      @keyframes resal{50%{outline-color:transparent}}
+      .tour{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(560px,calc(100% - 24px));background:#14284b;color:#fff;border-radius:18px;padding:18px 18px 14px;z-index:60;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+      .tour h3{margin:0 0 6px;font-size:17px;color:#fff}.tour p{margin:0 0 12px;line-height:1.5;font-size:15px;opacity:.95}
+      .tour .pie{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tour .pasos{font-size:12px;opacity:.75;margin-right:auto}
+      .tour .btn{background:#fff;color:#14284b;border-color:#fff}.tour .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+      .tour .btn.link{background:none;border-color:transparent;color:#fff;opacity:.8}
+      .tour-pad{height:190px}`;
+    document.head.appendChild(st);
+  })();
+
+  // Ayuda: lo que el contador puede buscar con sus propias palabras
+  const AYUDA = [
+    { t: 'Descargar el Excel', kw: 'excel descargar bajar reporte archivo nomina xlsx', txt: 'En Reporte elige Día, Semana, Quincena o Mes, muévete con las flechas y toca “Descargar Excel”. Sale el periodo que estás viendo.', tab: 'reporte', sel: '[data-act=xlsx]' },
+    { t: 'Reporte del día, semana, quincena o mes', kw: 'reporte diario semanal quincenal mensual dia semana quincena mes periodo', txt: 'Arriba del Reporte están los botones Día · Semana · Quincena · Mes. Las quincenas van del 1 al 15 y del 16 al último día del mes.', tab: 'reporte', sel: '[data-act=tipoPer]' },
+    { t: 'Contraseña del Excel', kw: 'contrasena clave password excel proteger protegido', txt: 'Se cambia en Código QR y patrones → Ajustes generales → “Contraseña del Excel”. Con ella se quita la protección para editar el archivo.', tab: 'config', sel: '#fConfig' },
+    { t: 'Hacer editable el Excel', kw: 'editar editable desproteger modificar excel corregir celdas amarillas', txt: 'En Excel: Revisar → Desproteger hoja → escribe la contraseña. Corrige solo las celdas amarillas; lo azul y el Resumen se recalculan solos. Al terminar: Revisar → Proteger hoja.' },
+    { t: 'Imprimir para una autoridad', kw: 'imprimir impresion autoridad inspeccion stps firma pdf entregar', txt: 'En el Excel, la hoja “Por trabajador” sale vertical, una página por trabajador con firmas. “Resumen” sale horizontal. En Excel: Archivo → Imprimir → Imprimir hojas activas.' },
+    { t: 'Corregir una entrada o salida', kw: 'corregir correccion error hora entrada salida olvido checar justificar falta retardo', txt: 'En Reporte toca el nombre del maestro y luego “Corregir” en el día. El motivo es obligatorio y la corrección queda en el Historial (el Excel conserva el escaneo original).', tab: 'reporte' },
+    { t: 'Justificar una falta o retardo', kw: 'justificar justificada falta retardo permiso incapacidad', txt: 'Para un solo día: Reporte → maestro → Corregir → marca “Justificado”. Para varios días o personas: Vacaciones y permisos.', tab: 'periodos', sel: '#fIndicacion' },
+    { t: 'Dar de alta a un trabajador', kw: 'alta nuevo trabajador maestro registrar agregar empleado celular codigo', txt: 'El trabajador escanea el QR, escribe su nombre y elige su área. Tú lo ves en “Celulares por registrar”, tocas “Dar de alta” y confirmas su horario (7:30–15:15 por defecto).', tab: 'maestros', sel: '#fAdd' },
+    { t: 'Cambiar el horario de alguien', kw: 'horario cambiar hora entrada salida jornada dias laborales', txt: 'En Maestros y celulares cambia la hora de entrada, de salida o los días en su renglón. Se guarda solo al salir del campo.', tab: 'maestros', sel: 'input[data-field=entrada]' },
+    { t: 'Cambiar el área de alguien', kw: 'area cambiar babymicky preescolar primaria secundaria intendencia coordinadores administrativos', txt: 'En Maestros y celulares, en la columna Área, elige la nueva área.', tab: 'maestros', sel: 'select[data-field=area]' },
+    { t: 'Dar de baja a un trabajador', kw: 'baja despedir renuncia quitar trabajador', txt: 'En Maestros y celulares toca “Baja” en su renglón y elige la fecha. Sus registros se conservan.', tab: 'maestros', sel: '[data-act=baja]' },
+    { t: 'Cambió de celular', kw: 'cambio celular nuevo telefono perdio robo otro celular', txt: 'Cuando escanee con el celular nuevo le saldrá un código: asígnalo en “Celulares por registrar” y quita el celular anterior con la ×.', tab: 'maestros' },
+    { t: 'Restablecer Face ID o huella', kw: 'face id huella biometrico restablecer no reconoce', txt: 'En Maestros y celulares toca el candado 🔒 junto a su celular. En su siguiente checada lo registra otra vez.', tab: 'maestros' },
+    { t: 'Ubicación de checado (GPS)', kw: 'gps ubicacion metros radio distancia lugar secundaria instalacion', txt: 'En Código QR y patrones → “Ubicación de checado”. Párate en el lugar con el panel abierto en tu celular y toca “Usar mi ubicación actual”, luego Guardar.', tab: 'config', sel: '#fSedes' },
+    { t: 'Vacaciones y días inhábiles', kw: 'vacaciones inhabil festivo puente suspension permiso dias libres', txt: 'En Vacaciones y permisos escribe, por ejemplo, “del 21 de diciembre al 6 de enero son vacaciones”. El sistema te muestra lo que entendió antes de guardar.', tab: 'periodos', sel: '#fIndicacion' },
+    { t: 'Imprimir el código QR', kw: 'qr codigo imprimir cartel entrada', txt: 'En Código QR y patrones toca “Descargar cartel con QR”.', tab: 'config', sel: '[data-act=qrpng]' },
+    { t: 'Tolerancia de entrada', kw: 'tolerancia minutos retardo', txt: 'En Código QR y patrones → Ajustes generales → “Tolerancia de entrada”.', tab: 'config', sel: '#fConfig' },
+    { t: 'Datos del patrón (razón social, RFC, IMSS)', kw: 'patron razon social rfc imss registro patronal domicilio', txt: 'En Código QR y patrones → Patrones. Esos datos salen en el Excel y en la impresión.', tab: 'config', sel: '.fPatron' },
+    { t: 'Checar solo con el Wi-Fi del colegio', kw: 'wifi red internet ip', txt: 'En Código QR y patrones → “Solo desde el Wi-Fi de la escuela”.', tab: 'config', sel: '#fIps' },
+    { t: 'Filtrar por área', kw: 'filtrar area solo seccion', txt: 'En Reporte y en Maestros hay un selector “Todas las áreas”. El Excel sale con el filtro que tengas puesto.', tab: 'reporte', sel: '#selArea' },
+    { t: 'Historial de cambios', kw: 'historial bitacora cambios quien modifico auditoria', txt: 'En Historial ves cada cambio: quién lo hizo, cuándo y qué cambió.', tab: 'historial' },
+    { t: 'Usuarios y contraseñas del panel', kw: 'usuario cuenta acceso contrasena panel contador administrador', txt: 'En Administración (o “Mi contraseña”) agregas cuentas para otras personas y cambias contraseñas.', tab: 'cuenta' },
+    { t: 'Instalar el panel en la computadora', kw: 'instalar icono escritorio acceso directo app computadora', txt: 'Toca “Instalar en esta computadora” arriba. Queda un ícono en el escritorio y tu sesión se guarda.', sel: '[data-act=instalar]' },
+    { t: 'Ver el tutorial', kw: 'tutorial ayuda como usar guia', txt: 'Un recorrido corto por todo el panel.', tour: true }
+  ];
+  const AYUDA_N = AYUDA.map(a => ({ ...a, n: normTxt(a.t + ' ' + a.kw) }));
+
+  // fechas escritas a mano: "hoy", "ayer", "26/11", "26/11/2026", "26 de noviembre"
+  function fechaDeTexto(q) {
+    const hoy = parseKey(D().hoy);
+    if (/^hoy$/.test(q)) return D().hoy;
+    if (/^ayer$/.test(q)) return keyOf(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1));
+    let m = q.match(/^(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?$/);
+    if (m) { let y = m[3] ? +m[3] : hoy.getFullYear(); if (y < 100) y += 2000; return isoDate(y, +m[2], +m[1]); }
+    m = q.match(/^(?:el )?(\d{1,2}) (?:de )?([a-z]+)(?: (?:de )?(\d{4}))?$/);
+    if (m && MES_N[m[2]]) return isoDate(m[3] ? +m[3] : hoy.getFullYear(), MES_N[m[2]], +m[1]);
+    return null;
+  }
+  function buscar(qRaw) {
+    const q = normTxt(qRaw); if (q.length < 2) return [];
+    const VACIAS = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'un', 'una', 'y', 'a', 'al', 'en', 'para', 'como', 'que', 'mi', 'se', 'con', 'por', 'lo', 'le', 'su', 'hago', 'hacer', 'quiero', 'necesito', 'puedo']);
+    const pal = q.split(' ').filter(p => p && !VACIAS.has(p)), res = [];
+    if (!pal.length) return [];
+    const f = fechaDeTexto(q);
+    if (f) res.push({ g: 'Fecha', ic: '📅', t: `Reporte del ${fmtDay(f)} ${f.slice(0, 4)}`, d: 'Quién llegó, a qué hora y quién faltó ese día.', go: { fecha: f } });
+    for (const m of maestrosList()) {
+      const n = normTxt(`${m.nombre} ${m.num_empleado || ''} ${m.area || ''} ${m.puesto || ''}`);
+      if (pal.every(p => n.includes(p))) res.push({ g: 'Personal', ic: '👤', t: m.nombre, d: `${m.area || 'Sin área'} · ${m.entrada || '—'}–${m.salida || '—'}${m.num_empleado ? ' · No. ' + m.num_empleado : ''}${m.baja ? ' · Baja' : ''}`, go: { maestro: m.id } });
+    }
+    for (const d of pendientes()) {
+      const n = normTxt(`${d.codigo} ${d.nombre_decl || ''} ${d.area_decl || ''} celular pendiente`);
+      if (pal.every(p => n.includes(p))) res.push({ g: 'Celulares por registrar', ic: '📱', t: `Código ${d.codigo}${d.nombre_decl ? ' · ' + d.nombre_decl : ''}`, d: d.area_decl || 'Pendiente de dar de alta', go: { tab: 'maestros', sel: `[data-act=altaAbrir][data-id="${d.id}"]` } });
+    }
+    const ay = f ? [] : AYUDA_N.map(a => ({ a, s: pal.reduce((x, p) => x + (a.n.includes(p) ? (normTxt(a.t).includes(p) ? 3 : 1) : 0), 0) })).filter(x => x.s > 0).sort((x, y) => y.s - x.s).slice(0, 6);
+    for (const { a } of ay) res.push({ g: '¿Cómo se hace?', ic: '💡', t: a.t, d: a.txt, go: a.tour ? { tour: true } : { tab: a.tab, sel: a.sel } });
+    return res.slice(0, 14);
+  }
+  function resultadosHtml() {
+    const r = S.busq = buscar(S.q || '');
+    if (!S.q || normTxt(S.q).length < 2) return '';
+    if (!r.length) return `<div class="res"><div class="it" style="cursor:default"><span class="ic">🤔</span><span><span class="tt">No encontré “${esc(S.q)}”</span><div class="ds">Prueba con el nombre de un maestro, una fecha (26/11, “ayer”), un código de celular o palabras como “Excel”, “vacaciones”, “horario”, “GPS”.</div></span></div></div>`;
+    let g0 = '';
+    return `<div class="res">${r.map((x, i) => `${x.g !== g0 ? `<div class="grp">${esc(g0 = x.g)}</div>` : ''}<button class="it" data-act="irBusq" data-k="${i}"><span class="ic">${x.ic}</span><span><span class="tt">${esc(x.t)}</span><div class="ds">${esc(x.d)}</div></span></button>`).join('')}</div>`;
+  }
+  const buscadorHtml = () => `<div class="buscador"><div class="caja"><span>🔍</span><input id="qBuscar" type="search" autocomplete="off" value="${esc(S.q || '')}" placeholder="Buscar: un maestro, una fecha, “Excel”, “vacaciones”, “cambiar horario”…" aria-label="Buscar en el panel">
+      ${S.q ? '<button class="btn sm link" data-act="qLimpiar" title="Borrar">✕</button>' : ''}<button class="btn sm" data-act="tour" title="Recorrido por el panel">❔ Tutorial</button></div><div id="qRes">${S.qAbierto ? resultadosHtml() : ''}</div></div>`;
+  function resaltar(sel) {
+    if (!sel) return;
+    setTimeout(() => {
+      const el = document.querySelector(sel); if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('resaltar'); setTimeout(() => el.classList.remove('resaltar'), 3800);
+    }, 60);
+  }
+  async function irBusqueda(i) {
+    const x = (S.busq || [])[i]; if (!x) return;
+    S.qAbierto = false; S.q = '';
+    const g = x.go;
+    if (g.tour) { iniciarTour(); return; }
+    if (g.fecha) { S.tab = 'reporte'; S.sel = null; S.periodo = periodOf(parseKey(g.fecha), 'd'); S.dia = g.fecha; render(); await cargar(true); window.scrollTo(0, 0); return; }
+    if (g.maestro) { S.tab = 'reporte'; S.sel = g.maestro; S.editDay = null; render(); window.scrollTo(0, 0); return; }
+    if (g.tab) { S.tab = g.tab; S.sel = null; S.editDay = null; if (g.tab === 'historial') S.hist = null; if (g.tab === 'cuenta') { S.usuarios = null; S.sistema = null; } }
+    render(); resaltar(g.sel);
+  }
+
+  // Tutorial: recorrido paso a paso por el panel
+  const TOUR = [
+    { t: 'Bienvenido al panel del checador', p: 'Te enseño en un par de minutos lo que más vas a usar. Puedes salir cuando quieras y volver a verlo con el botón “❔ Tutorial”.' },
+    { tab: 'reporte', sel: '.buscador', t: 'El buscador', p: 'Escribe lo que necesitas con tus palabras: el nombre de un maestro, una fecha (26/11, “ayer”), un código de celular o algo como “contraseña del Excel” o “vacaciones”. Te lleva directo ahí.' },
+    { tab: 'reporte', sel: '[data-act=tipoPer]', t: 'Día, semana, quincena o mes', p: 'Elige qué periodo quieres ver y muévete con las flechas ← →. Las quincenas van del 1 al 15 y del 16 al último día del mes.' },
+    { tab: 'reporte', sel: '.stats', t: 'Los números del periodo', p: 'Asistencias, retardos, faltas, horas trabajadas y tiempo extra de todo el personal del periodo que estás viendo.' },
+    { tab: 'reporte', sel: '.cal', t: 'El calendario', p: 'Toca un día para ver quién llegó, a qué hora entró y salió, y quién faltó. Se actualiza solo cada minuto.' },
+    { tab: 'reporte', sel: 'tr.click', t: 'Detalle y correcciones', p: 'Toca el nombre de un maestro para ver sus días y corregir un registro con “Corregir”. El motivo es obligatorio y queda en el Historial.' },
+    { tab: 'reporte', sel: '[data-act=xlsx]', t: 'Descargar el Excel', p: 'Baja el periodo que estás viendo, protegido con contraseña. Trae Resumen, “Por trabajador” (lista para imprimir y firmar) y Entradas.' },
+    { tab: 'maestros', sel: '#fAdd', t: 'Dar de alta al personal', p: 'Lo más fácil: el trabajador escanea el QR, escribe su nombre y su área, y aquí arriba te aparece en “Celulares por registrar”: tocas “Dar de alta” y confirmas su horario (7:30–15:15 por defecto).' },
+    { tab: 'maestros', sel: 'select[data-field=area]', t: 'Horarios, áreas y bajas', p: 'En la lista cambias el área, el horario o los días de cada quien; se guarda solo. El candado 🔒 restablece su Face ID / huella y “Baja” lo da de baja sin borrar sus registros.' },
+    { tab: 'periodos', sel: '#fIndicacion', t: 'Vacaciones y permisos', p: 'Escribe por ejemplo “del 21 de diciembre al 6 de enero son vacaciones” o “el 15 de diciembre María tiene permiso”. Te muestra lo que entendió antes de guardar.' },
+    { tab: 'config', sel: '#fSedes', t: 'Ubicación y Face ID', p: 'Aquí se fija dónde se puede checar: la instalación principal y la Secundaria, cada una con su radio de 20 m. También puedes exigir Face ID o huella.' },
+    { tab: 'config', sel: '#fConfig', t: 'Contraseña del Excel y tolerancia', p: 'Cambia la contraseña con la que se protege el Excel y los minutos de tolerancia para los retardos.' },
+    { tab: 'historial', sel: '.tabs [data-id=historial]', t: 'Historial', p: 'Cada cambio que se hace en el panel queda aquí: quién, cuándo y qué cambió. No se puede borrar.' },
+    { tab: 'reporte', sel: '[data-act=instalar]', t: '¡Listo!', p: 'Si quieres abrir el panel sin buscar el enlace, toca “Instalar en esta computadora”. Y si tienes una duda, escríbela en el buscador.' }
+  ];
+  function iniciarTour() { S.tour = 0; S.sel = null; S.qAbierto = false; S.q = ''; irPasoTour(); }
+  function irPasoTour() {
+    const st = TOUR[S.tour]; if (!st) { terminarTour(); return; }
+    if (st.tab && S.tab !== st.tab) { S.tab = st.tab; S.sel = null; S.editDay = null; if (st.tab === 'historial') S.hist = null; }
+    render(); resaltar(st.sel);
+  }
+  function terminarTour() { S.tour = null; ls.set('chk_tour_visto', '1'); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  const tourHtml = () => {
+    if (S.tour == null) return '';
+    const st = TOUR[S.tour], ult = S.tour === TOUR.length - 1;
+    return `<div class="tour-pad"></div><div class="tour" role="dialog" aria-label="Tutorial"><h3>${esc(st.t)}</h3><p>${esc(st.p)}</p>
+      <div class="pie"><span class="pasos">Paso ${S.tour + 1} de ${TOUR.length}</span>${S.tour ? '<button class="btn sm" data-act="tourAnt">← Anterior</button>' : ''}
+      <button class="btn sm primary" data-act="${ult ? 'tourFin' : 'tourSig'}">${ult ? 'Terminar' : 'Siguiente →'}</button>${ult ? '' : '<button class="btn sm link" data-act="tourFin">Salir</button>'}</div></div>`;
+  };
+
   function render() {
     S.pendingRender = false;
     if (S.token) guardarVista();
@@ -483,9 +626,12 @@
     } else {
       const tabs = [['reporte', 'Reporte'], ['maestros', `Maestros y celulares${pendientes().length ? ` (${pendientes().length})` : ''}`], ['periodos', 'Vacaciones y permisos'], ['config', 'Código QR y patrones'], ['historial', 'Historial'], ['cuenta', esAdmin() ? 'Administración' : 'Mi contraseña']];
       html += `<div class="tabs">${tabs.map(([id, l]) => `<button class="tab ${S.tab === id ? 'on' : ''}" data-act="tab" data-id="${id}">${l}</button>`).join('')}</div>`;
+      html += buscadorHtml();
+      if (S.tour == null && !S.tourOfrecido && !ls.get('chk_tour_visto')) { S.tourOfrecido = true; S.tour = 0; }
       if (S.err) html += `<div class="warnbox" style="margin-bottom:12px">${esc(S.err)} <button class="btn sm" data-act="reload">Reintentar</button></div>`;
       html += S.tab === 'historial' ? viewHistorial() : S.tab === 'periodos' ? viewPeriodos() : S.tab === 'maestros' ? viewMaestros() : S.tab === 'config' ? viewConfig() : S.tab === 'cuenta' ? viewCuenta() : viewReporte();
     }
+    if (S.token && S.data) html += tourHtml();
     if (S.toast) html += `<div class="toast">${esc(S.toast)}</div>`;
     app.innerHTML = html;
     afterRender();
@@ -1305,6 +1451,20 @@
   }
 
   // ---------- eventos ----------
+  // buscador: resultados mientras escribe (sin redibujar todo el panel)
+  const pintarRes = () => { const r = document.getElementById('qRes'); if (r) r.innerHTML = S.qAbierto ? resultadosHtml() : ''; };
+  app.addEventListener('input', e => { if (e.target.id !== 'qBuscar') return; S.q = e.target.value; S.qAbierto = true; pintarRes(); });
+  app.addEventListener('focusin', e => { if (e.target.id === 'qBuscar' && S.q) { S.qAbierto = true; pintarRes(); } });
+  app.addEventListener('keydown', e => {
+    if (e.target.id !== 'qBuscar') return;
+    if (e.key === 'Escape') { S.qAbierto = false; pintarRes(); e.target.blur(); }
+    if (e.key === 'Enter') { e.preventDefault(); S.q = e.target.value; S.qAbierto = true; S.busq = buscar(S.q); if (S.busq.length) irBusqueda(0); else pintarRes(); }
+  });
+  app.addEventListener('pointerdown', e => {
+    const b = e.target.closest('[data-act=irBusq]');
+    if (b) { e.preventDefault(); irBusqueda(+b.dataset.k); return; }
+    if (S.qAbierto && !e.target.closest('.buscador')) { S.qAbierto = false; pintarRes(); }
+  });
   app.addEventListener('click', async e => {
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const { act, id, k } = b.dataset;
@@ -1333,6 +1493,11 @@
         S.editDay = null; S.csvText = null; render(); await cargar(true); break;
       case 'ver': S.sel = id; S.editDay = null; render(); window.scrollTo(0, 0); break;
       case 'verDia': S.dia = k; render(); break;
+      case 'qLimpiar': S.q = ''; S.qAbierto = false; render(); { const i = document.getElementById('qBuscar'); if (i) i.focus(); } break;
+      case 'tour': iniciarTour(); break;
+      case 'tourSig': S.tour++; irPasoTour(); break;
+      case 'tourAnt': S.tour = Math.max(0, S.tour - 1); irPasoTour(); break;
+      case 'tourFin': terminarTour(); break;
       case 'tipoPer': {
         const r = periodRange(S.periodo), hoy = D().hoy;
         const ancla = S.dia && r.keys.includes(S.dia) ? S.dia : r.keys.includes(hoy) ? hoy : r.ini;
