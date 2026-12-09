@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-ver" content="20261209145936">
+<meta name="app-ver" content="20261209152108">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.webmanifest">
@@ -363,7 +363,7 @@
   function guardarVista() { ls.set('chk_vista', JSON.stringify({ t: Date.now(), tab: S.tab, periodo: S.periodo, sel: S.sel, patronFiltro: S.patronFiltro, areaFiltro: S.areaFiltro, dia: S.dia })); }
   function cerrarSesionLocal(msg) { ss.set('chk_cache', null); ls.set('chk_vista', null); S.token = null; S.yo = null; S.data = null; ls.set('chk_token', null); ls.set('chk_yo', null); S.loginErr = msg || null; render(); }
   // ---------- versión del panel y actualización completa ----------
-  const APP_VER = "20261209145936";
+  const APP_VER = "20261209152108";
   async function versionPublicada() {
     try { const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }); const t = await r.text(); const m = t.match(/name="app-ver" content="([^"]+)"/); return m ? m[1] : null; } catch (e) { return null; }
   }
@@ -542,6 +542,7 @@
     { t: 'Justificar una falta o retardo', kw: 'justificar justificada falta retardo permiso incapacidad', txt: 'Para un solo día: Reporte → maestro → Corregir → marca “Justificado”. Para varios días o personas: Vacaciones y permisos.', tab: 'periodos', sel: '#fIndicacion' },
     { t: 'Dar de alta a un trabajador', kw: 'alta nuevo trabajador maestro registrar agregar empleado celular codigo', txt: 'El trabajador escanea el QR, escribe su nombre y elige su área. Tú lo ves en “Celulares por registrar”, tocas “Dar de alta” y confirmas su horario (7:30–15:15 por defecto).', tab: 'maestros', sel: '#fAdd' },
     { t: 'Cambiar el horario de alguien', kw: 'horario cambiar hora entrada salida jornada dias laborales', txt: 'En Maestros y celulares cambia la hora de entrada, de salida o los días en su renglón. Se guarda solo al salir del campo.', tab: 'maestros', sel: 'input[data-field=entrada]' },
+    { t: 'Cambiar dónde puede checar alguien', kw: 'lugar checado sede instalacion secundaria principal ambas gps fuera del area coordinador no puede checar', txt: 'En Maestros y celulares, columna “Lugar de checado”: según su área, Instalación principal, Secundaria o Cualquiera de las dos (útil para coordinadores que se mueven entre instalaciones).', tab: 'maestros', sel: 'select[data-field=sede]' },
     { t: 'Cambiar el área de alguien', kw: 'area cambiar babymicky preescolar primaria secundaria intendencia coordinadores administrativos', txt: 'En Maestros y celulares, en la columna Área, elige la nueva área.', tab: 'maestros', sel: 'select[data-field=area]' },
     { t: 'Dar de baja a un trabajador', kw: 'baja despedir renuncia quitar trabajador', txt: 'En Maestros y celulares toca “Baja” en su renglón y elige la fecha. Sus registros se conservan.', tab: 'maestros', sel: '[data-act=baja]' },
     { t: 'Cambió de celular', kw: 'cambio celular nuevo telefono perdio robo otro celular', txt: 'Cuando escanee con el celular nuevo le saldrá un código: asígnalo en “Celulares por registrar” y quita el celular anterior con la ×.', tab: 'maestros' },
@@ -1194,7 +1195,7 @@
         <p class="muted small" style="margin-bottom:0">Jornada de 7:30 a 15:15, de lunes a viernes; si alguien tiene otro horario, cámbialo aquí o en la lista. Lo más fácil: que el trabajador escanee el QR, escriba su nombre y área, y tú solo lo confirmas arriba en <b>Celulares por registrar</b>.</p></div>`;
     const list = `<div class="card"><div class="row between"><h2 style="margin:0">Maestros (${todos.length - nBajas} activos)</h2><select id="selArea" title="Área">${optsArea(S.areaFiltro, 'Todas las áreas')}</select>${nBajas ? `<button class="btn sm link" data-act="toggleBajas">${S.verBajas ? 'Ocultar' : 'Ver'} bajas (${nBajas})</button>` : ''}</div>
       ${ms.length ? `<div class="tw" style="margin-top:10px"><table>
-      <thead><tr><th>Nombre</th><th>Área</th>${variosPatrones() ? '<th>Patrón</th>' : ''}<th>No. emp.</th><th>Entrada</th><th>Salida</th><th>Días</th><th>Celular registrado</th><th></th></tr></thead><tbody>
+      <thead><tr><th>Nombre</th><th>Área</th><th title="Dónde puede checar con GPS">Lugar de checado</th>${variosPatrones() ? '<th>Patrón</th>' : ''}<th>No. emp.</th><th>Entrada</th><th>Salida</th><th>Días</th><th>Celular registrado</th><th></th></tr></thead><tbody>
       ${ms.map(m => {
         const cs = cels[m.id] || [];
         const dias = m.dias || [1,2,3,4,5];
@@ -1203,7 +1204,7 @@
         const acciones = m.baja ? `<span class="muted small">Baja ${esc(m.baja)}</span> <button class="btn sm" data-act="reactivar" data-id="${esc(m.id)}">Reactivar</button>`
           : S.confirmBaja === m.id ? `<form id="fBaja" data-id="${esc(m.id)}" class="row" style="flex-wrap:nowrap"><input type="date" name="baja" value="${esc(hoy)}" required><button class="btn sm danger solid" type="submit">Dar de baja</button><button class="btn sm" type="button" data-act="bajaNo">No</button></form>`
           : `<button class="btn sm danger" data-act="baja" data-id="${esc(m.id)}">Baja</button>`;
-        return `<tr class="${m.baja ? 'baja' : ''}"><td><input type="text" data-mid="${esc(m.id)}" data-field="nombre" value="${esc(m.nombre)}" style="min-width:170px"></td><td><select data-mid="${esc(m.id)}" data-field="area">${optsArea(m.area || '', 'Sin área')}</select></td>${variosPatrones() ? `<td><select data-mid="${esc(m.id)}" data-field="patron_id">${patrones().filter(pt => pt.activo || pt.id === m.patron_id).map(pt => `<option value="${pt.id}" ${pt.id === m.patron_id ? 'selected' : ''}>${esc(nombrePatron(pt))}</option>`).join('')}</select></td>` : ''}
+        return `<tr class="${m.baja ? 'baja' : ''}"><td><input type="text" data-mid="${esc(m.id)}" data-field="nombre" value="${esc(m.nombre)}" style="min-width:170px"></td><td><select data-mid="${esc(m.id)}" data-field="area">${optsArea(m.area || '', 'Sin área')}</select></td><td><select data-mid="${esc(m.id)}" data-field="sede" title="Dónde puede checar">${[['', `Según su área (${m.area === 'Secundaria' ? 'Secundaria' : 'Principal'})`], ['principal', 'Instalación principal'], ['secundaria', 'Secundaria'], ['ambas', 'Cualquiera de las dos']].map(([v, l]) => `<option value="${v}" ${(m.sede || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>${variosPatrones() ? `<td><select data-mid="${esc(m.id)}" data-field="patron_id">${patrones().filter(pt => pt.activo || pt.id === m.patron_id).map(pt => `<option value="${pt.id}" ${pt.id === m.patron_id ? 'selected' : ''}>${esc(nombrePatron(pt))}</option>`).join('')}</select></td>` : ''}
           <td><input type="text" data-mid="${esc(m.id)}" data-field="num_empleado" value="${esc(m.num_empleado || '')}" style="width:80px"></td>
           <td><input type="time" data-mid="${esc(m.id)}" data-field="entrada" value="${esc(m.entrada || '')}"></td>
           <td><input type="time" data-mid="${esc(m.id)}" data-field="salida" value="${esc(m.salida || '')}"></td>
@@ -1214,7 +1215,7 @@
     return cardPendientes() + cardSinBio() + add + list;
   }
 
-  const SEDES = [['principal', 'Instalación principal', 'Babymicky, Preescolar, Primaria, Intendencia, Coordinadores y Administrativos'], ['secundaria', 'Secundaria', 'Solo el personal del área de Secundaria']];
+  const SEDES = [['principal', 'Instalación principal', 'por defecto: Babymicky, Preescolar, Primaria, Intendencia, Coordinadores y Administrativos'], ['secundaria', 'Secundaria', 'por defecto: el área de Secundaria']];
   function cardUbicacion() {
     const c = D().config || {}, sd = c.sedes || {};
     const gpsOn = c.pedir_gps !== false, bioOn = c.pedir_biometria !== false;
@@ -1234,7 +1235,7 @@
         <label class="f" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="pedir_gps" ${gpsOn ? 'checked' : ''}> Exigir estar dentro del radio (GPS)</label>
         <label class="f" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="pedir_biometria" ${bioOn ? 'checked' : ''}> Exigir Face ID / huella</label>
         <button class="btn primary" type="submit" ${S.busy ? 'disabled' : ''}>Guardar ubicaciones</button></div></form>
-      <p class="muted small" style="margin-bottom:0">El GPS del celular tiene un margen de error; se acepta hasta el radio más el error reportado por el celular (como máximo el doble del radio). Si alguien cambia de celular, al escanear le saldrá un código nuevo; si solo cambió su Face ID, restablécelo en “Maestros y celulares” (🔒).</p></div>`;
+      <p class="muted small" style="margin-bottom:0">A quien deba checar en otra instalación (por ejemplo, un coordinador de Secundaria) cámbiale su “Lugar de checado” en Maestros y celulares. El GPS del celular tiene un margen de error; se acepta hasta el radio más el error reportado por el celular (como máximo el doble del radio). Si alguien cambia de celular, al escanear le saldrá un código nuevo; si solo cambió su Face ID, restablécelo en “Maestros y celulares” (🔒).</p></div>`;
   }
   function miUbicacion(k) {
     const out = document.getElementById('ubic_' + k);
