@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#14284b">
+<title>Checar asistencia · Colegio Hispanoamericano</title>
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{--c1:#14284b;--c2:#d31f2b;--ink:#14223a;--muted:#5d6a7e;--line:#e1e6ee;--bg:#f3f5f9;
+    --ok:#1c7c4a;--ok-s:#e6f4ec;--warn:#b35c00;--warn-s:#fdf0e1;--bad:#b3261e;--bad-s:#fbe9e8;--info-s:#e7edf7}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
+  .top{background:var(--c1);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 18px 18px;display:flex;align-items:center;gap:12px;position:relative;overflow:hidden}
+  .top:after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--c2)}
+  .logo{width:54px;height:54px;border-radius:50%;background:#fff;flex:none;overflow:hidden}
+  .logo img{width:100%;height:100%;object-fit:contain;padding:3px}
+  .top h1{font-size:18px;margin:0;line-height:1.2;letter-spacing:.02em}
+  .top .sub{font-size:13px;opacity:.85}
+  main{max-width:460px;margin:0 auto;padding:16px 14px calc(24px + env(safe-area-inset-bottom))}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px 20px;text-align:center}
+  .icon{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;margin:0 auto 14px;font-size:44px;font-weight:800}
+  .ok .icon{background:var(--ok-s);color:var(--ok)} .warn .icon{background:var(--warn-s);color:var(--warn)}
+  .bad .icon{background:var(--bad-s);color:var(--bad)} .info .icon{background:var(--info-s);color:var(--c1)}
+  .titulo{font-weight:800;letter-spacing:.04em;font-size:17px;margin-bottom:4px}
+  .ok .titulo{color:var(--ok)} .warn .titulo{color:var(--warn)} .bad .titulo{color:var(--bad)} .info .titulo{color:var(--c1)}
+  .fecha{color:var(--muted);font-size:14px;margin-bottom:12px}
+  .nombre{font-size:20px;font-weight:700;margin:6px 0}
+  .grande{font-size:58px;font-weight:800;line-height:1.1;margin:6px 0 10px;font-variant-numeric:tabular-nums}
+  .linea{color:#3d4a5e;font-size:16px;margin:6px 0;line-height:1.45}
+  .lugar{display:inline-block;margin-top:10px;background:var(--bg);border-radius:999px;padding:6px 12px;font-size:14px;color:var(--muted)}
+  .btn{display:block;width:100%;border:none;border-radius:14px;padding:17px;font:inherit;font-size:18px;font-weight:800;cursor:pointer;margin-top:16px;background:var(--c1);color:#fff}
+  .btn.sec{background:#fff;color:var(--c1);border:2px solid var(--c1);font-size:16px;padding:13px}
+  .btn:disabled{opacity:.55}
+  .gps{margin-top:14px;font-size:14px;color:var(--muted)}
+  .gps b{color:var(--ink)}
+  .spin{width:44px;height:44px;border:4px solid var(--line);border-top-color:var(--c1);border-radius:50%;margin:10px auto 16px;animation:g 1s linear infinite}
+  @keyframes g{to{transform:rotate(360deg)}}
+  .ayuda{text-align:left;background:var(--bg);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:14px;line-height:1.5;color:#3d4a5e}
+  .ayuda b{color:var(--ink)}
+  .pie{text-align:center;color:#8a96a8;font-size:12px;margin-top:16px}
+</style>
+</head>
+<body>
+<header class="top"><div class="logo"><img src="assets/logo.webp" alt=""></div><div><h1>COLEGIO HISPANOAMERICANO</h1><div class="sub">Checador de asistencia</div></div></header>
+<main id="app"><div class="card info"><div class="spin"></div><div class="linea">Cargando…</div></div></main>
+<script>
+(() => {
+  "use strict";
+  const API = "https://xaqovwtqjswqdkjdzlek.supabase.co/functions/v1/checador-api";
+  const app = document.getElementById('app');
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ss = { get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} } };
+  const dist = m => m == null ? '' : (m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m');
+  const dur = m => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+  const may = s => String(s || '').replace(/^./, c => c.toUpperCase());
+  const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const NOMBRE_BIO = esIOS ? 'Face ID o Touch ID' : 'huella o reconocimiento facial';
+
+  // boleto de un solo uso que pone el QR (se quita de la dirección para que no se comparta)
+  let T = '';
+  { const m = /[#&]t=([A-Za-z0-9_-]{40,60})/.exec(location.hash || ''); if (m) { T = m[1]; ss.set('chk_t', T); try { history.replaceState(null, '', location.pathname); } catch (e) {} } else T = ss.get('chk_t') || ''; }
+
+  async function api(body) {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => null);
+    if (!j || !j.ok) throw new Error((j && j.error) || 'Error del servidor');
+    return j;
+  }
+
+  // ---------- Face ID / huella (WebAuthn) ----------
+  let bioDisponible = null;
+  try { if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v => { bioDisponible = !!v; }).catch(() => {}); } catch (e) {}
+  const b64uAbuf = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0)).buffer;
+  const abufAb64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const bioSoportado = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create);
+  async function pedirBio(o) {
+    const op = o.opciones;
+    if (o.modo === 'reg') {
+      const c = await navigator.credentials.create({ publicKey: {
+        ...op, challenge: b64uAbuf(op.challenge), user: { ...op.user, id: b64uAbuf(op.user.id) },
+        excludeCredentials: (op.excludeCredentials || []).map(x => ({ ...x, id: b64uAbuf(x.id) })) } });
+      return { id: c.id, rawId: abufAb64u(c.rawId), type: c.type, authenticatorAttachment: c.authenticatorAttachment || undefined,
+        response: { clientDataJSON: abufAb64u(c.response.clientDataJSON), attestationObject: abufAb64u(c.response.attestationObject),
+          transports: c.response.getTransports ? c.response.getTransports() : [] }, clientExtensionResults: c.getClientExtensionResults ? c.getClientExtensionResults() : {} };
+    }
+    const c = await navigator.credentials.get({ publicKey: { ...op, challenge: b64uAbuf(op.challenge), allowCredentials: (op.allowCredentials || []).map(x => ({ ...x, id: b64uAbuf(x.id) })) } });
+    return { id: c.id, rawId: abufAb64u(c.rawId), type: c.type, authenticatorAttachment: c.authenticatorAttachment || undefined,
+      response: { clientDataJSON: abufAb64u(c.response.clientDataJSON), authenticatorData: abufAb64u(c.response.authenticatorData),
+        signature: abufAb64u(c.response.signature), userHandle: c.response.userHandle ? abufAb64u(c.response.userHandle) : undefined },
+      clientExtensionResults: c.getClientExtensionResults ? c.getClientExtensionResults() : {} };
+  }
+
+  // ---------- ubicación ----------
+  let fix = null, gpsErr = null, watchId = null;
+  function iniciarGPS() {
+    if (!('geolocation' in navigator)) { gpsErr = 'no_soportado'; pintar(); return; }
+    gpsErr = null;
+    watchId = navigator.geolocation.watchPosition(p => {
+      const c = p.coords;
+      if (!fix || c.accuracy <= fix.acc || Date.now() - fix.t > 5000) fix = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, t: Date.now() };
+      gpsErr = null; pintar();
+    }, e => { gpsErr = e.code === 1 ? 'denegado' : e.code === 3 ? 'tiempo' : 'no_disponible'; pintar(); },
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  }
+  function detenerGPS() { if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; } }
+  function ayudaPermiso() {
+    return esIOS
+      ? `<div class="ayuda"><b>Para activar la ubicación en iPhone:</b><br>1. Abre <b>Ajustes → Privacidad y seguridad → Localización</b> y verifica que esté activada.<br>2. En esa misma pantalla entra a <b>Sitios web de Safari</b> (o Chrome) y elige <b>“Al usar la app”</b> con <b>Ubicación exacta</b> activada.<br>3. Vuelve a escanear el QR.</div>`
+      : `<div class="ayuda"><b>Para activar la ubicación en Android:</b><br>1. Toca el <b>candado</b> junto a la dirección de la página → <b>Permisos → Ubicación → Permitir</b>.<br>2. Verifica que la <b>ubicación del celular</b> esté encendida.<br>3. Toca <b>Intentar de nuevo</b>.</div>`;
+  }
+
+  // ---------- pantallas ----------
+  let info = null, enviando = false, resultado = null;
+  function tarjeta(cls, icon, titulo, cuerpo) { app.innerHTML = `<div class="card ${cls}"><div class="icon">${icon}</div><div class="titulo">${titulo}</div>${cuerpo}</div>`; }
+  function sinBoleto() {
+    tarjeta('info', '📷', 'ESCANEA EL QR', '<div class="linea">Para registrar tu entrada o tu salida, escanea con la cámara el código QR de la entrada.</div><div class="linea">Cada escaneo sirve una sola vez y por 10 minutos.</div>');
+  }
+  function pantallaSinBio() {
+    tarjeta('bad', '🔒', 'ACTIVA EL DESBLOQUEO DE TU CELULAR', `<div class="linea">El colegio pide confirmar tu identidad con el desbloqueo del celular (Face ID, rostro o huella) y este celular no lo tiene disponible.</div>
+      <div class="ayuda">${esIOS ? '<b>En iPhone:</b> Ajustes → <b>Face ID y código</b> (o Touch ID y código) → configura tu rostro o tu huella. Abre esta página en <b>Safari</b> y vuelve a escanear el QR.'
+        : '<b>En Android:</b> Ajustes → <b>Seguridad</b> (o Pantalla de bloqueo) → configura tu <b>huella</b> o tu <b>rostro</b>. Abre esta página en <b>Chrome</b> y vuelve a escanear el QR.'}</div>
+      <div class="linea">Si tu celular no tiene esta función, avísale al contador.</div>`);
+  }
+  function pintar() {
+    if (!info || enviando || resultado) return;
+    let gps = '';
+    if (info.pedir_gps) {
+      if (gpsErr === 'denegado') gps = `<div class="gps" style="color:var(--bad)"><b style="color:var(--bad)">No diste permiso de ubicación.</b> Sin ella no se puede registrar tu asistencia.</div>${ayudaPermiso()}`;
+      else if (gpsErr === 'no_soportado') gps = `<div class="gps">Este navegador no permite obtener la ubicación.</div>`;
+      else if (gpsErr && !fix) gps = `<div class="gps">No se pudo obtener tu ubicación. Activa la ubicación del celular o acércate a una ventana.</div>`;
+      else if (!fix) gps = `<div class="gps">📍 Buscando tu ubicación…</div>`;
+      else gps = `<div class="gps">📍 Ubicación lista · precisión <b>±${Math.round(fix.acc)} m</b>${fix.acc > 40 ? '<br>Si puedes, acércate a una ventana para mejorarla.' : ''}</div>`;
+    }
+    const listo = !info.pedir_gps || !!fix;
+    const txtBtn = !listo ? (gpsErr ? 'Sin ubicación' : 'Esperando ubicación…') : info.pedir_bio ? `Registrar con ${esIOS ? 'Face ID' : 'huella'}` : 'Registrar';
+    tarjeta('info', '📍', 'REGISTRAR ASISTENCIA', `<div class="fecha">${esc(may(info.fecha))}</div><div class="nombre">${esc(info.nombre)}</div>
+      ${info.sede ? `<div class="lugar">${esc(info.sede.nombre || 'Colegio')} · dentro de ${info.sede.radio} m</div>` : ''}
+      <div class="linea">Toca el botón para registrar tu <b>entrada</b> o tu <b>salida</b>. La hora la pone el servidor.</div>
+      ${info.pedir_bio && info.bio && info.bio.modo === 'reg' ? `<div class="linea" style="font-size:14px">Es la primera vez: tu celular te pedirá guardar tu ${NOMBRE_BIO} para el checador.</div>` : ''}
+      <button class="btn" id="btnReg" ${listo ? '' : 'disabled'}>${txtBtn}</button>
+      ${info.pedir_gps && gpsErr && gpsErr !== 'no_soportado' ? '<button class="btn sec" id="btnRetry">Intentar de nuevo</button>' : ''}
+      ${gps}`);
+    const b = document.getElementById('btnReg'); if (b) b.onclick = registrar;
+    const r = document.getElementById('btnRetry'); if (r) r.onclick = () => { detenerGPS(); fix = null; iniciarGPS(); pintar(); };
+  }
+  async function cargar() {
+    if (!T) { sinBoleto(); return; }
+    try {
+      const j = await api({ accion: 'chk_previo', t: T });
+      if (j.r && j.r.estado === 'vencido') { ss.set('chk_t', null); pintarResultado({ r: { estado: 'vencido' } }); return; }
+      info = j;
+      if (info.pedir_gps && watchId == null && !fix) iniciarGPS();
+      pintar();
+    } catch (e) { pintarResultado({ error: e.message }); }
+  }
+  async function registrar() {
+    if (enviando || !info) return;
+    let bio = null;
+    if (info.pedir_bio) {
+      if (!bioSoportado() || bioDisponible === false) { pantallaSinBio(); return; }
+      const o = info.bio; info.bio = null;
+      if (!o) { await cargar(); return; }
+      try { bio = await pedirBio(o); }
+      catch (e) {
+        resultado = { r: { estado: 'bio_fallo', motivo: o.modo === 'reg' ? `La primera vez se guarda tu ${NOMBRE_BIO} para este checador. Toca “Intentar de nuevo” y sigue las indicaciones de tu celular.` : 'Se canceló la verificación o no coincidió.' } };
+        pintarResultado(resultado); return;
+      }
+    }
+    enviando = true;
+    tarjeta('info', '', '', '<div class="spin"></div><div class="linea">Registrando…</div>');
+    app.querySelector('.icon').remove();
+    try {
+      const j = await api({ accion: 'chk_marcar', t: T, lat: fix ? fix.lat : null, lng: fix ? fix.lng : null, acc: fix ? fix.acc : null, ...(bio ? { bio } : {}) });
+      resultado = j; pintarResultado(j);
+      if (j.r && ['entrada', 'salida', 'salida_act', 'ya_entrada', 'ya_salida', 'baja', 'bloqueado', 'vencido', 'fuera_red'].includes(j.r.estado)) { detenerGPS(); ss.set('chk_t', null); }
+    } catch (e) { resultado = { error: e.message }; pintarResultado(resultado); }
+    finally { enviando = false; }
+  }
+  function vista(j) {
+    const r = j.r || {}, f = may(j.fecha || (info && info.fecha) || '');
+    const lugar = r.lugar && r.distancia != null ? `<div class="lugar">📍 ${esc(r.lugar)} · a ${dist(r.distancia)}</div>` : '';
+    switch (r.estado) {
+      case 'vencido': return { t: 'info', i: '📷', titulo: 'VUELVE A ESCANEAR', lineas: ['Este registro ya se usó o pasaron más de 10 minutos.', 'Escanea otra vez el código QR de la entrada.'] };
+      case 'bio_requerido': return { t: 'bad', i: '🔒', titulo: 'FALTA VERIFICAR', f, lineas: [`Para registrar tu asistencia confirma con ${NOMBRE_BIO}.`], retry: true };
+      case 'bio_fallo': return { t: 'bad', i: '🔒', titulo: 'NO SE PUDO VERIFICAR', f, lineas: [esc(r.motivo || 'No se confirmó tu identidad.')], retry: true };
+      case 'entrada': return { t: r.retardo > 0 ? 'warn' : 'ok', i: r.retardo > 0 ? '!' : '✓', titulo: 'ENTRADA REGISTRADA', f, nombre: r.nombre, grande: r.hora, lineas: [r.retardo > 0 ? `Retardo de ${r.retardo} min` : 'A tiempo', r.prog_e ? `Horario ${r.prog_e}–${r.prog_s || ''}` : '', 'Al salir, vuelve a escanear el QR.'], extra: lugar };
+      case 'salida': case 'salida_act': return { t: 'ok', i: '✓', titulo: r.estado === 'salida' ? 'SALIDA REGISTRADA' : 'SALIDA ACTUALIZADA', f, nombre: r.nombre, grande: r.hora, lineas: [`Entrada: ${r.entrada}`, `Tiempo trabajado: ${dur(r.minutos)}`, '¡Hasta mañana!'], extra: lugar };
+      case 'ya_entrada': return { t: 'info', i: 'i', titulo: 'ENTRADA YA REGISTRADA', f, nombre: r.nombre, grande: r.entrada, lineas: ['Registraste hace menos de 10 minutos; no se tomó como salida.', 'Al salir, vuelve a escanear el QR.'] };
+      case 'ya_salida': return { t: 'info', i: 'i', titulo: 'SALIDA YA REGISTRADA', f, nombre: r.nombre, grande: r.salida, lineas: [`Entrada: ${r.entrada}`, 'Si registras más tarde, se actualiza la salida.'] };
+      case 'fuera_zona': return { t: 'bad', i: '×', titulo: 'FUERA DEL ÁREA DE CHECADO', f, nombre: r.nombre, grande: dist(r.distancia), lineas: [`Estás a ${dist(r.distancia)} de ${esc(r.lugar || 'tu lugar de trabajo')}.`, `Solo se puede registrar dentro de ${r.radio} m. Acércate e intenta de nuevo.`], retry: true };
+      case 'precision_baja': return { t: 'warn', i: '!', titulo: 'UBICACIÓN IMPRECISA', f, nombre: r.nombre, grande: `±${r.precision} m`, lineas: ['Tu GPS no es lo bastante preciso para registrar.', 'Activa la ubicación exacta o acércate a una ventana e intenta de nuevo.'], retry: true };
+      case 'sin_ubicacion': return { t: 'bad', i: '📍', titulo: 'SIN UBICACIÓN', f, nombre: r.nombre, lineas: ['Para registrar tu asistencia necesitas permitir el acceso a tu ubicación.'], retry: true, ayuda: true };
+      case 'fuera_red': return { t: 'bad', i: '×', titulo: 'NO REGISTRADO', f, nombre: r.nombre, grande: 'Wi-Fi', lineas: ['Conéctate a la red Wi-Fi del colegio y vuelve a escanear el QR.'] };
+      case 'baja': return { t: 'bad', i: '×', titulo: 'NO REGISTRADO', f, nombre: r.nombre, lineas: ['Tu registro está dado de baja. Acude con el contador.'] };
+      case 'bloqueado': return { t: 'bad', i: '×', titulo: 'CELULAR DESACTIVADO', f, lineas: ['Este celular ya no está autorizado. Acude con el contador.'] };
+      default: return { t: 'bad', i: '×', titulo: 'NO SE PUDO REGISTRAR', f, lineas: [esc(j.error || 'Hubo un problema de conexión.'), 'Revisa tu internet e intenta de nuevo.'], retry: true };
+    }
+  }
+  function pintarResultado(j) {
+    const v = vista(j);
+    tarjeta(v.t, v.i, v.titulo, `${v.f ? `<div class="fecha">${esc(v.f)}</div>` : ''}
+      ${v.nombre ? `<div class="nombre">${esc(v.nombre)}</div>` : ''}${v.grande ? `<div class="grande">${esc(v.grande)}</div>` : ''}
+      ${v.lineas.filter(Boolean).map(l => `<div class="linea">${l}</div>`).join('')}${v.extra || ''}
+      ${j.r && j.r.verificado === true ? `<div class="linea" style="font-weight:700;font-size:14px;margin-top:12px">🔒 Verificado con ${NOMBRE_BIO}</div>` : ''}
+      ${v.ayuda ? ayudaPermiso() : ''}
+      ${v.retry ? '<button class="btn" id="btnOtra">Intentar de nuevo</button>' : ''}`);
+    const b = document.getElementById('btnOtra');
+    if (b) b.onclick = () => { resultado = null; info = null; tarjeta('info', '', '', '<div class="spin"></div><div class="linea">Preparando…</div>'); app.querySelector('.icon').remove(); if (watchId == null) { fix = null; } cargar(); };
+  }
+  cargar();
+})();
+</script>
+</body>
+</html>

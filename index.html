@@ -818,7 +818,7 @@
       ${ms.map(m => {
         const cs = cels[m.id] || [];
         const dias = m.dias || [1,2,3,4,5];
-        const cel = cs.length ? cs.map(d => `<span class="chip" title="Registrado ${esc(fmtTs(d.asignado))} · último uso ${esc(fmtTs(d.ultimo_uso))}">${esc(device(d.ua))} · ${esc(d.codigo)}<button title="Quitar este celular" data-act="quitarCel" data-id="${esc(d.id)}">×</button></span>`).join(' ')
+        const cel = cs.length ? cs.map(d => `<span class="chip" title="Registrado ${esc(fmtTs(d.asignado))} · último uso ${esc(fmtTs(d.ultimo_uso))}">${esc(device(d.ua))} · ${esc(d.codigo)}${d.bio ? `<button title="Face ID / huella registrado. Tocar para restablecerlo" data-act="bioReset" data-id="${esc(d.id)}" style="font-size:11px">🔒</button>` : ''}<button title="Quitar este celular" data-act="quitarCel" data-id="${esc(d.id)}">×</button></span>`).join(' ')
           : '<span class="pill p-mute">Sin celular</span>';
         const acciones = m.baja ? `<span class="muted small">Baja ${esc(m.baja)}</span> <button class="btn sm" data-act="reactivar" data-id="${esc(m.id)}">Reactivar</button>`
           : S.confirmBaja === m.id ? `<form id="fBaja" data-id="${esc(m.id)}" class="row" style="flex-wrap:nowrap"><input type="date" name="baja" value="${esc(hoy)}" required><button class="btn sm danger solid" type="submit">Dar de baja</button><button class="btn sm" type="button" data-act="bajaNo">No</button></form>`
@@ -834,6 +834,45 @@
     return cardPendientes() + add + list;
   }
 
+  const SEDES = [['principal', 'Instalación principal', 'Babymicky, Preescolar, Primaria, Intendencia, Coordinadores y Administrativos'], ['secundaria', 'Secundaria', 'Solo el personal del área de Secundaria']];
+  function cardUbicacion() {
+    const c = D().config || {}, sd = c.sedes || {};
+    const gpsOn = c.pedir_gps !== false, bioOn = c.pedir_biometria !== false;
+    return `<div class="card"><h2>Ubicación de checado (GPS) y Face ID / huella</h2>
+      <p class="muted small" style="margin-top:-6px">Al escanear el QR, el celular del trabajador manda su ubicación y confirma que es él con su Face ID o su huella. Solo se registra si está dentro del radio de su instalación. Para fijar cada ubicación, abre este panel <b>en tu celular, parado en el lugar donde se checa</b>, y toca “Usar mi ubicación actual”.</p>
+      <form id="fSedes">
+      ${SEDES.map(([k, nom, quien]) => { const v = sd[k] || {}; return `<div style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px">
+        <div><b>${nom}</b> <span class="muted small">· ${quien}</span></div>
+        <div class="editgrid" style="margin-top:8px">
+          <label class="f">Latitud<input type="text" inputmode="decimal" name="${k}_lat" value="${esc(v.lat ?? '')}" placeholder="24.0277" style="width:130px"></label>
+          <label class="f">Longitud<input type="text" inputmode="decimal" name="${k}_lng" value="${esc(v.lng ?? '')}" placeholder="-104.6532" style="width:130px"></label>
+          <label class="f">Radio (m)<input type="number" min="10" max="200" name="${k}_radio" value="${esc(v.radio ?? 20)}" style="width:90px"></label>
+          <button class="btn sm" type="button" data-act="miUbic" data-k="${k}">📍 Usar mi ubicación actual</button>
+          ${v.lat != null ? `<a class="btn sm link" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(v.lat + ',' + v.lng)}">Ver en el mapa</a>` : '<span class="pill p-warn">Sin ubicación: no se revisa el GPS</span>'}
+        </div><div class="muted small" id="ubic_${k}"></div></div>`; }).join('')}
+      <div style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px" class="row">
+        <label class="f" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="pedir_gps" ${gpsOn ? 'checked' : ''}> Exigir estar dentro del radio (GPS)</label>
+        <label class="f" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="pedir_biometria" ${bioOn ? 'checked' : ''}> Exigir Face ID / huella</label>
+        <button class="btn primary" type="submit" ${S.busy ? 'disabled' : ''}>Guardar ubicaciones</button></div></form>
+      <p class="muted small" style="margin-bottom:0">El GPS del celular tiene un margen de error; se acepta hasta el radio más el error reportado por el celular (como máximo el doble del radio). Si alguien cambia de celular, al escanear le saldrá un código nuevo; si solo cambió su Face ID, restablécelo en “Maestros y celulares” (🔒).</p></div>`;
+  }
+  function miUbicacion(k) {
+    const out = document.getElementById('ubic_' + k);
+    if (!('geolocation' in navigator)) { toast('Este navegador no permite obtener la ubicación'); return; }
+    if (out) out.textContent = 'Buscando tu ubicación… (puede tardar unos segundos)';
+    let mejor = null, n = 0;
+    const id = navigator.geolocation.watchPosition(p => {
+      const c = p.coords; n++;
+      if (!mejor || c.accuracy < mejor.accuracy) mejor = c;
+      const f = document.getElementById('fSedes'); if (!f) { navigator.geolocation.clearWatch(id); return; }
+      f.elements[k + '_lat'].value = mejor.latitude.toFixed(6); f.elements[k + '_lng'].value = mejor.longitude.toFixed(6);
+      if (out) out.innerHTML = `Ubicación tomada con precisión de <b>±${Math.round(mejor.accuracy)} m</b>${mejor.accuracy > 25 ? ' (espera unos segundos o sal a un lugar abierto para mejorarla)' : ''}. Toca <b>Guardar ubicaciones</b>.`;
+      if (mejor.accuracy <= 10 || n >= 8) navigator.geolocation.clearWatch(id);
+    }, e => { navigator.geolocation.clearWatch(id); if (out) out.textContent = e.code === 1 ? 'No diste permiso de ubicación a esta página.' : 'No se pudo obtener la ubicación.'; },
+    { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 });
+    setTimeout(() => navigator.geolocation.clearWatch(id), 30000);
+  }
+
   function viewConfig() {
     const c = cfg();
     const ips = D().ips_recientes || [];
@@ -841,9 +880,10 @@
       <div class="qrbox"><canvas id="qrCanvas" width="260" height="260"></canvas>
         <div class="grow" style="min-width:240px">
           <p style="margin-top:0">Imprime este cartel y colócalo en la entrada. Los maestros lo escanean con la <b>cámara</b> de su celular:</p>
-          <ol class="small" style="padding-left:18px"><li><b>Primera vez:</b> su celular muestra un código de 4 dígitos; tú lo asignas en “Maestros y celulares”. El maestro no escribe nada.</li><li>Después, el primer escaneo del día es la <b>entrada</b> y el siguiente (10 min o más después) la <b>salida</b>.</li><li>La hora la pone el servidor, no el celular.</li></ol>
+          <ol class="small" style="padding-left:18px"><li><b>Primera vez:</b> el trabajador escribe su nombre y elige su área; tú lo das de alta en “Maestros y celulares”.</li><li>Cada vez que escanea, toca <b>Registrar</b>: su celular confirma que es él (Face ID o huella) y que está dentro del área de checado.</li><li>El primer registro del día es la <b>entrada</b> y el siguiente (10 min o más después) la <b>salida</b>. La hora la pone el servidor, no el celular.</li></ol>
           <button class="btn primary" data-act="qrpng">Descargar cartel con QR (PNG)</button>
           <div class="muted small" style="margin-top:8px;word-break:break-all">Enlace: ${esc(QR_URL)}</div></div></div></div>
+      ${cardUbicacion()}
       <div class="card"><h2>Solo desde el Wi-Fi de la escuela (opcional)</h2>
         <p class="muted small" style="margin-top:-6px">Evita que alguien cheque desde su casa con una foto del QR. Funciona si los maestros se conectan al Wi-Fi de la escuela al escanear. Para saber la dirección de la escuela: escanea el QR conectado al Wi-Fi de la escuela, toca Actualizar y elígela abajo.</p>
         <form id="fIps" class="editgrid"><label class="f grow" style="min-width:260px">Direcciones IP permitidas (separadas por coma; vacío = cualquier red)<input type="text" name="ips" value="${esc(c.ips.join(', '))}" placeholder="Ej. 189.203.10.45"></label><button class="btn primary" type="submit">Guardar</button></form>
@@ -1228,6 +1268,8 @@
         const next = cur.includes(d) ? cur.filter(x => x !== d) : [...cur, d].sort();
         await op('maestro_campo', { id, campo: 'dias', valor: next }); break;
       }
+      case 'miUbic': miUbicacion(k); return;
+      case 'bioReset': if (confirm('¿Restablecer el Face ID / huella de este celular? En su siguiente checada se le pedirá registrarlo otra vez.')) await op('bio_reset', { id }, 'Face ID / huella restablecido'); break;
       case 'altaAbrir': S.altaAbierta = S.altaAbierta === id ? null : id; render(); break;
       case 'altaCerrar': S.altaAbierta = null; render(); break;
       case 'baja': S.confirmBaja = id; render(); break;
@@ -1296,6 +1338,18 @@
     }
     if (f.id === 'fUsuario') {
       if (await cuenta('agregar', { email: g('email'), nombre: g('nombre'), rol: g('rol'), password: String(fd.get('password') || '') }, 'Acceso otorgado')) { f.reset(); cargarUsuarios(); }
+      return;
+    }
+    if (f.id === 'fSedes') {
+      const sedes = {};
+      for (const [k] of SEDES) {
+        const lat = parseFloat(g(k + '_lat').replace(',', '.')), lng = parseFloat(g(k + '_lng').replace(',', '.'));
+        if (g(k + '_lat') || g(k + '_lng')) {
+          if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) { toast('Revisa la latitud y longitud'); return; }
+          sedes[k] = { nombre: SEDES.find(x => x[0] === k)[1], lat, lng, radio: parseInt(g(k + '_radio'), 10) || 20 };
+        }
+      }
+      await op('sedes_guardar', { sedes, pedir_gps: !!fd.get('pedir_gps'), pedir_biometria: !!fd.get('pedir_biometria') }, 'Ubicaciones guardadas');
       return;
     }
     if (f.classList.contains('fAltaCel')) {
