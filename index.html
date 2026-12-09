@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-ver" content="20261209114541">
+<meta name="app-ver" content="20261209144900">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.webmanifest">
@@ -363,7 +363,7 @@
   function guardarVista() { ls.set('chk_vista', JSON.stringify({ t: Date.now(), tab: S.tab, periodo: S.periodo, sel: S.sel, patronFiltro: S.patronFiltro, areaFiltro: S.areaFiltro, dia: S.dia })); }
   function cerrarSesionLocal(msg) { ss.set('chk_cache', null); ls.set('chk_vista', null); S.token = null; S.yo = null; S.data = null; ls.set('chk_token', null); ls.set('chk_yo', null); S.loginErr = msg || null; render(); }
   // ---------- versión del panel y actualización completa ----------
-  const APP_VER = "20261209114541";
+  const APP_VER = "20261209144900";
   async function versionPublicada() {
     try { const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }); const t = await r.text(); const m = t.match(/name="app-ver" content="([^"]+)"/); return m ? m[1] : null; } catch (e) { return null; }
   }
@@ -677,13 +677,15 @@
       ${S.token ? `<div class="row" style="position:relative;z-index:1"><span class="small" style="opacity:.85">${esc((S.yo && (S.yo.nombre || S.yo.email)) || '')}${esAdmin() ? ' · Administrador' : ''}</span>${S.data ? `<button class="btn sm" data-act="tour" title="Recorrido paso a paso por el panel">❔ Tutorial</button><button class="btn sm" data-act="reload" ${S.actualizando ? 'disabled' : ''}>${S.actualizando ? 'Actualizando…' : '⟳ Actualizar'}</button>` : ''}<button class="btn sm" data-act="logout">Salir</button></div>` : ''}</div>`;
   }
 
+  // siguiente número de empleado (el mismo cálculo que hace el servidor si se deja vacío)
+  const siguienteNum = () => String(maestrosList().reduce((mx, m) => /^\d{1,9}$/.test(m.num_empleado || '') ? Math.max(mx, +m.num_empleado) : mx, 0) + 1).padStart(3, '0');
   function cardPendientes() {
     const ps = pendientes(); if (!ps.length) return '';
     const ms = maestrosList(false);
     const formAlta = d => `<tr><td colspan="5" style="background:var(--brand-soft)"><form class="fAltaCel editgrid" data-id="${esc(d.id)}">
         <label class="f grow" style="min-width:200px">Nombre completo<input type="text" name="nombre" required value="${esc(d.nombre_decl || '')}"></label>
         <label class="f">Área<select name="area" required>${optsArea(d.area_decl || '', 'Elige…')}</select></label>
-        <label class="f">No. de empleado<input type="text" name="num_empleado" style="width:100px"></label>
+        <label class="f">No. de empleado<input type="text" name="num_empleado" value="${esc(siguienteNum())}" style="width:100px" title="Se asigna solo; puedes cambiarlo"></label>
         <label class="f">Entrada<input type="time" name="entrada" value="07:30" required></label>
         <label class="f">Salida<input type="time" name="salida" value="15:15" required></label>
         ${variosPatrones() ? `<label class="f">Patrón<select name="patron_id">${patronesActivos().map(pt => `<option value="${pt.id}">${esc(nombrePatron(pt))}</option>`).join('')}</select></label>` : ''}
@@ -1029,7 +1031,7 @@
     const hoy = D().hoy;
     const add = `<div class="card"><h2>Agregar maestro</h2><form id="fAdd" class="editgrid">
         <label class="f grow" style="min-width:200px">Nombre completo<input type="text" name="nombre" required placeholder="Ej. María López Hernández"></label>
-        <label class="f">No. de empleado<input type="text" name="num_empleado" style="width:110px"></label>
+        <label class="f">No. de empleado<input type="text" name="num_empleado" value="${esc(siguienteNum())}" style="width:110px" title="Se asigna solo; puedes cambiarlo"></label>
         <label class="f">Área<select name="area" required>${optsArea(S.areaFiltro, 'Elige…')}</select></label>
         <label class="f">Puesto<input type="text" name="puesto" placeholder="Docente" style="width:130px"></label>
         <label class="f">Entrada<input type="time" name="entrada" value="07:30" required></label>
