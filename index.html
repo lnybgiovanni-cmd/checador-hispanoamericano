@@ -493,7 +493,10 @@
       .tour .pie{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tour .pasos{font-size:12px;opacity:.75;margin-right:auto}
       .tour .btn{background:#fff;color:#14284b;border-color:#fff}.tour .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
       .tour .btn.link{background:none;border-color:transparent;color:#fff;opacity:.8}
-      .tour-pad{height:190px}`;
+      .tour-pad{height:190px}
+      .tour-fab{position:fixed;right:18px;bottom:18px;z-index:55;background:#14284b;color:#fff;border:0;border-radius:999px;padding:12px 18px;font:inherit;font-weight:700;font-size:15px;box-shadow:0 8px 24px rgba(20,40,75,.35);cursor:pointer}
+      .tour-fab:hover{background:#1e3a6b}
+      @media print{.tour-fab{display:none}}`;
     document.head.appendChild(st);
   })();
 
@@ -631,7 +634,7 @@
       if (S.err) html += `<div class="warnbox" style="margin-bottom:12px">${esc(S.err)} <button class="btn sm" data-act="reload">Reintentar</button></div>`;
       html += S.tab === 'historial' ? viewHistorial() : S.tab === 'periodos' ? viewPeriodos() : S.tab === 'maestros' ? viewMaestros() : S.tab === 'config' ? viewConfig() : S.tab === 'cuenta' ? viewCuenta() : viewReporte();
     }
-    if (S.token && S.data) html += tourHtml();
+    if (S.token && S.data) html += S.tour == null ? '<button class="tour-fab" data-act="tour" title="Ver el tutorial del panel">❔ Tutorial</button>' : tourHtml();
     if (S.toast) html += `<div class="toast">${esc(S.toast)}</div>`;
     app.innerHTML = html;
     afterRender();
@@ -639,7 +642,7 @@
   function hero() {
     return `<div class="hero"><div class="brandmark"><div class="logoimg" role="img" aria-label="Logo Colegio Hispanoamericano"></div><div><span class="kicker">CHECADOR</span><h1>Colegio Hispanoamericano</h1><div class="sub">Panel del contador · Registro electrónico de jornada</div></div></div>
       ${!instalada() ? `<button class="btn sm" data-act="instalar" style="position:relative;z-index:1" title="Abre el checador desde un ícono, sin buscar el enlace">⬇ Instalar en esta computadora</button>` : ''}
-      ${S.token ? `<div class="row" style="position:relative;z-index:1"><span class="small" style="opacity:.85">${esc((S.yo && (S.yo.nombre || S.yo.email)) || '')}${esAdmin() ? ' · Administrador' : ''}</span>${S.data ? `<button class="btn sm" data-act="reload" ${S.loading ? 'disabled' : ''}>${S.loading ? 'Actualizando…' : 'Actualizar'}</button>` : ''}<button class="btn sm" data-act="logout">Salir</button></div>` : ''}</div>`;
+      ${S.token ? `<div class="row" style="position:relative;z-index:1"><span class="small" style="opacity:.85">${esc((S.yo && (S.yo.nombre || S.yo.email)) || '')}${esAdmin() ? ' · Administrador' : ''}</span>${S.data ? `<button class="btn sm" data-act="tour" title="Recorrido paso a paso por el panel">❔ Tutorial</button><button class="btn sm" data-act="reload" ${S.loading ? 'disabled' : ''}>${S.loading ? 'Actualizando…' : 'Actualizar'}</button>` : ''}<button class="btn sm" data-act="logout">Salir</button></div>` : ''}</div>`;
   }
 
   function cardPendientes() {
