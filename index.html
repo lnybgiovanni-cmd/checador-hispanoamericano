@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-ver" content="20261209144900">
+<meta name="app-ver" content="20261209145453">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.webmanifest">
@@ -363,7 +363,7 @@
   function guardarVista() { ls.set('chk_vista', JSON.stringify({ t: Date.now(), tab: S.tab, periodo: S.periodo, sel: S.sel, patronFiltro: S.patronFiltro, areaFiltro: S.areaFiltro, dia: S.dia })); }
   function cerrarSesionLocal(msg) { ss.set('chk_cache', null); ls.set('chk_vista', null); S.token = null; S.yo = null; S.data = null; ls.set('chk_token', null); ls.set('chk_yo', null); S.loginErr = msg || null; render(); }
   // ---------- versión del panel y actualización completa ----------
-  const APP_VER = "20261209144900";
+  const APP_VER = "20261209145453";
   async function versionPublicada() {
     try { const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }); const t = await r.text(); const m = t.match(/name="app-ver" content="([^"]+)"/); return m ? m[1] : null; } catch (e) { return null; }
   }
@@ -500,7 +500,7 @@
     }
     return { dias, t };
   }
-  const maestrosDePeriodo = (p, pid) => { const r = periodRange(p); const f = pid === undefined ? S.patronFiltro : pid; return maestrosList().filter(m => (!m.baja || m.baja >= r.ini) && m.alta <= r.fin && (!f || m.patron_id === f) && (!S.areaFiltro || m.area === S.areaFiltro)); };
+  const maestrosDePeriodo = (p, pid) => { const r = periodRange(p); const f = pid === undefined ? S.patronFiltro : pid; return maestrosList().filter(m => (!m.baja || m.baja >= r.ini) && m.alta <= r.fin && (!f || m.patron_id === f) && (!S.areaFiltro || m.area === S.areaFiltro) && (!S.xlsSolo || m.id === S.xlsSolo)); };
   const pendientes = () => D().dispositivos.filter(d => !d.maestro_id);
 
   // ---------- render ----------
@@ -572,12 +572,150 @@
     if (m && MES_N[m[2]]) return isoDate(m[3] ? +m[3] : hoy.getFullYear(), MES_N[m[2]], +m[1]);
     return null;
   }
+  // ---------- buscador en lenguaje natural: "faltas de esta semana", "reporte del mes de Sergio", "Excel de la quincena pasada de Primaria"… ----------
+  const AREA_SIN = [['baby micky', 'Babymicky'], ['babymicky', 'Babymicky'], ['baby', 'Babymicky'], ['maternal', 'Babymicky'], ['preescolar', 'Preescolar'], ['kinder', 'Preescolar'], ['kinde', 'Preescolar'],
+    ['primaria', 'Primaria'], ['secundaria', 'Secundaria'], ['intendencia', 'Intendencia'], ['intendentes', 'Intendencia'], ['intendente', 'Intendencia'], ['limpieza', 'Intendencia'],
+    ['coordinadores', 'Coordinadores'], ['coordinadoras', 'Coordinadores'], ['coordinador', 'Coordinadores'], ['coordinadora', 'Coordinadores'], ['coordinacion', 'Coordinadores'],
+    ['administrativos', 'Administrativos'], ['administrativas', 'Administrativos'], ['administrativo', 'Administrativos'], ['administracion', 'Administrativos']];
+  const FOCOS = [
+    { k: 'no_llegan', l: '¿Quién no ha llegado?', ic: '⏰', re: /(no ha llegado|no han llegado|faltan? por llegar|no ha checado|no han checado|quien falta hoy|quienes faltan hoy|quien no vino hoy|no han entrado)/ },
+    { k: 'sin_salida', l: 'Sin registro de salida', ic: '🚪', re: /(sin salida|no checo (su )?salida|no checaron (su )?salida|no registro (su )?salida|no registraron (su )?salida|olvid\w* (checar|registrar)? ?(la |su )?salida|sin checar salida)/ },
+    { k: 'anticipadas', l: 'Salidas anticipadas', ic: '🏃', re: /(salida anticipada|salidas anticipadas|salio temprano|salieron temprano|se fue temprano|se fueron temprano|salio antes|salieron antes)/ },
+    { k: 'retardos', l: 'Retardos', ic: '🐢', re: /(retardo|tarde|impuntual)/ },
+    { k: 'extra', l: 'Horas extra', ic: '⏱', re: /(hora extra|horas extras?|tiempo extra|extras\b)/ },
+    { k: 'justificadas', l: 'Justificadas y permisos', ic: '📝', re: /(justificad|permiso|incapacidad)/ },
+    { k: 'faltas', l: 'Faltas', ic: '❌', re: /(falta|falto|faltaron|ausencia|inasistencia|no vino|no vinieron|no asistio|no asistieron)/ },
+    { k: 'asistencias', l: 'Asistencias', ic: '✅', re: /(quien vino|quienes vinieron|quien llego|quienes llegaron|presentes|quien asistio|quienes asistieron|asistieron|\basistencias\b|quien checo|quienes checaron)/ },
+    { k: 'horas', l: 'Horas trabajadas', ic: '🕒', re: /(horas trabajadas|cuantas horas|total de horas|horas laboradas)/ }
+  ];
+  const FOCO = k => FOCOS.find(f => f.k === k);
+  const PALABRAS_CLAVE = new Set(('reporte reportes informe resumen excel descargar descarga bajar archivo exportar xlsx imprimir impresion imprimible pdf firma firmar ver muestrame mostrar dame dime ' +
+    'hoy ayer antier anteayer manana dia semana semanas quincena quincenas mes meses ano este esta estos estas actual pasado pasada anterior antepasada antepasado proximo proxima siguiente ultimo ultima ' +
+    'primera primer 1a 1ra 1er segunda 2a 2da de del la el los las en para por con mi su sus y a al que quien quienes cuantos cuantas cuanto todos todo personal trabajador trabajadora trabajadores maestro maestra maestros ' +
+    'falta faltas falto faltaron ausencia ausencias inasistencia inasistencias vino vinieron asistio asistieron retardo retardos tarde llego llegaron llegado han ha no hay sin salida salidas entrada entradas checo checaron checado ' +
+    'anticipada anticipadas temprano antes hora horas extra extras tiempo trabajadas laboradas total justificada justificadas justificado permiso permisos incapacidad asistencia asistencias presentes area areas registro registros fue fueron se').split(' '));
+  function periodosDeTexto(q) {
+    const hoy = parseKey(D().hoy), y0 = hoy.getFullYear(), out = [];
+    const anio = (q.match(/\b(20\d\d)\b/) || [])[1];
+    const mesDe = () => { for (const w of q.split(' ')) if (MES_N[w] && w.length >= 4) return MES_N[w]; return null; };
+    const yDeMes = mm => anio ? +anio : (mm > hoy.getMonth() + 1 ? y0 - 1 : y0);   // "noviembre" = el más reciente
+    const mov = /antepasad/.test(q) ? -2 : /(pasad|anterior|ultim)/.test(q) ? -1 : /(proxim|siguiente)/.test(q) ? 1 : 0;
+    const quiere = t => new RegExp('\\b' + t).test(q);
+    const f = fechaDeTexto(q.replace(/^.*?(\d{1,2}[\/\-.]\d{1,2}(?:[\/\-.]\d{2,4})?).*$/, '$1')) || (() => { const m = q.match(/\b(\d{1,2}) (?:de )?([a-z]+)(?: (?:de )?(\d{4}))?/); return m && MES_N[m[2]] ? isoDate(m[3] ? +m[3] : y0, MES_N[m[2]], +m[1]) : null; })();
+    if (/\bhoy\b/.test(q)) out.push(periodOf(hoy, 'd'));
+    else if (/\b(antier|anteayer)\b/.test(q)) out.push(periodOf(new Date(y0, hoy.getMonth(), hoy.getDate() - 2), 'd'));
+    else if (/\bayer\b/.test(q)) out.push(periodOf(new Date(y0, hoy.getMonth(), hoy.getDate() - 1), 'd'));
+    else if (quiere('quincena') || /\b0?1 al 15\b|\b16 al (28|29|30|31)\b/.test(q)) {
+      const mm = mesDe(), cual = /(primera|primer|1a|1ra|1er)\s+quincena|\b0?1 al 15\b/.test(q) ? 1 : /(segunda|2a|2da)\s+quincena|\b16 al (28|29|30|31)\b/.test(q) ? 16 : 0;
+      if (f) out.push(periodOf(parseKey(f), 'q'));
+      else if (mm) { const yy = yDeMes(mm); if (cual) out.push(periodOf(new Date(yy, mm - 1, cual), 'q')); else out.push(periodOf(new Date(yy, mm - 1, 1), 'q'), periodOf(new Date(yy, mm - 1, 16), 'q')); }
+      else { let p = periodOf(hoy, 'q'); for (let i = 0; i < Math.abs(mov); i++) p = periodShift(p, Math.sign(mov)); out.push(p); }
+    } else if (quiere('semana')) {
+      if (f) out.push(periodOf(parseKey(f), 's'));
+      else { let p = periodOf(hoy, 's'); for (let i = 0; i < Math.abs(mov); i++) p = periodShift(p, Math.sign(mov)); out.push(p); }
+    } else if (quiere('mes') || mesDe()) {
+      const mm = mesDe();
+      if (mm && !f) out.push(periodOf(new Date(yDeMes(mm), mm - 1, 1), 'm'));
+      else if (f && !quiere('mes')) out.push(periodOf(parseKey(f), 'd'));
+      else { let p = periodOf(f ? parseKey(f) : hoy, 'm'); if (!f) for (let i = 0; i < Math.abs(mov); i++) p = periodShift(p, Math.sign(mov)); out.push(p); }
+    } else if (f) out.push(periodOf(parseKey(f), 'd'));
+    else if (/\bdia\b/.test(q) && mov) out.push(periodOf(new Date(y0, hoy.getMonth(), hoy.getDate() + mov), 'd'));
+    return out;
+  }
+  const periodoCorto = p => {
+    const hoy = D().hoy, act = pid(periodOf(parseKey(hoy), p.tipo)), ant = pid(periodShift(periodOf(parseKey(hoy), p.tipo), -1));
+    const n = { d: ['hoy', 'ayer'], s: ['esta semana', 'la semana pasada'], q: ['esta quincena', 'la quincena pasada'], m: ['este mes', 'el mes pasado'] }[p.tipo];
+    return pid(p) === act ? n[0] : pid(p) === ant ? n[1] : periodTitulo(p).replace(/^Día: /, '').replace(/^Mes de /, '');
+  };
+  // filas de un "foco" (faltas, retardos…) en el periodo cargado
+  function focoFilas(p, foco, mid) {
+    if (S.dataFor !== pid(p)) return null;
+    const idx = indices(), hoy = D().hoy, out = [];
+    for (const m of maestrosDePeriodo(p).filter(m => !mid || m.id === mid)) for (const d of resumen(m, p, idx).dias) {
+      let ok = false, det = '';
+      switch (foco) {
+        case 'faltas': ok = d.falta; break;
+        case 'retardos': ok = d.retardo > 0 && !d.j; det = `${d.retardo} min · entró ${d.e} (entrada ${d.prog})`; break;
+        case 'sin_salida': ok = d.sinSalida; det = `Entró ${d.e}, no registró salida`; break;
+        case 'anticipadas': ok = d.anticipada; det = `Salió ${d.s} (salida ${d.progS})`; break;
+        case 'extra': ok = d.extra > 0; det = `${hm(d.extra)} h extra · ${d.e}–${d.s}`; break;
+        case 'justificadas': ok = d.justificada; det = d.estado + (d.nota ? ' · ' + d.nota : ''); break;
+        case 'asistencias': ok = d.asistencia; det = `${d.e}–${d.s || '…'}${d.retardo && !d.j ? ' · retardo ' + d.retardo + ' min' : ''}`; break;
+        case 'horas': ok = d.trabajado > 0; det = `${hm(d.trabajado)} h · ${d.e}–${d.s}`; break;
+        case 'no_llegan': ok = d.k === hoy && d.laborable && !d.e && !d.j; det = `Entrada ${d.prog || '—'}`; break;
+      }
+      if (ok) out.push({ m, d, det });
+    }
+    return out;
+  }
+  const resumenFoco = (filas, foco) => {
+    if (!filas) return null;
+    if (!filas.length) return 'Ninguno en ese periodo.';
+    const por = {}; filas.forEach(f => { por[f.m.nombre] = (por[f.m.nombre] || 0) + 1; });
+    const nombres = Object.entries(por).sort((a, b) => b[1] - a[1]).map(([n, c]) => `${n.split(' ').slice(0, 2).join(' ')}${c > 1 ? ' (' + c + ')' : ''}`);
+    const extra = foco === 'extra' ? ` · ${hm(filas.reduce((a, f) => a + f.d.extra, 0))} h en total` : foco === 'horas' ? ` · ${hm(filas.reduce((a, f) => a + f.d.trabajado, 0))} h en total` : '';
+    return `${filas.length} ${filas.length === 1 ? 'registro' : 'registros'}${extra}: ${nombres.slice(0, 5).join(', ')}${nombres.length > 5 ? '…' : ''}`;
+  };
+  function intencion(q) {
+    const res = [];
+    const periodos = periodosDeTexto(q);
+    const foco = FOCOS.find(f => f.re.test(q));
+    const xlsx = /(excel|descarg|bajar|archivo|exportar|xlsx)/.test(q), imprimir = /(imprimir|impresion|imprimible|pdf|firma)/.test(q);
+    let area = null; for (const [w, a] of AREA_SIN) if (new RegExp('\\b' + w + '\\b').test(q)) { area = a; break; }
+    // trabajador: las palabras que sobran deben coincidir con su nombre o número
+    const resto = q.split(' ').filter(w => w && !PALABRAS_CLAVE.has(w) && !MES_N[w] && !AREA_SIN.some(([a]) => a.split(' ').includes(w)) && !/^\d{4}$/.test(w) && !/^\d{1,2}([\/\-.]\d{1,2})*$/.test(w) && !FOCOS.some(f => f.re.test(w)));
+    let trabajadores = [];
+    if (resto.length) {
+      trabajadores = maestrosList().filter(m => { const nt = normTxt(m.nombre).split(' '); return resto.every(w => (w.length >= 3 && nt.some(t => t.startsWith(w))) || w === String(m.num_empleado || '') || w === String(+m.num_empleado || '')); });
+      if (!trabajadores.length) return [];   // hay palabras que no son de reportes: que respondan la ayuda y el personal
+    }
+    const pideReporte = periodos.length || foco || xlsx || imprimir || /\b(reporte|informe|resumen)\b/.test(q) || (area && trabajadores.length === 0);
+    if (!pideReporte && !trabajadores.length) return [];
+    if (!pideReporte && trabajadores.length) return [];   // solo un nombre: lo resuelve "Personal"
+    let pers = periodos.length ? periodos : foco && foco.k === 'no_llegan' ? [periodOf(parseKey(D().hoy), 'd')] : [periodOf(parseKey(D().hoy), 'q')];
+    const ws = trabajadores.length ? trabajadores.slice(0, 3) : [null];
+    if (trabajadores.length === 1 && !periodos.length && !foco) pers = [periodOf(parseKey(D().hoy), 'q'), periodOf(parseKey(D().hoy), 's'), periodOf(parseKey(D().hoy), 'm')];
+    for (const p of pers.slice(0, 3)) for (const w of ws) {
+      const accion = (xlsx || imprimir) ? (imprimir ? 'Excel para imprimir' : 'Excel') : foco ? foco.l : 'Reporte';
+      const quien = w ? w.nombre : area ? area : '';
+      const t = `${accion} · ${periodoCorto(p)}${quien ? ' · ' + quien : ''}`;
+      const filas = foco ? focoFilas(p, foco.k, w && w.id) : null;
+      const vista = foco && filas && !area ? resumenFoco(filas, foco.k) : null;
+      const d = (xlsx || imprimir) ? `Descarga el Excel protegido de ${periodTitulo(p).toLowerCase()}${w ? ' solo de ' + w.nombre : area ? ' solo de ' + area : ''}${imprimir ? '. Imprime la hoja “Por trabajador” (una página por persona, con firmas).' : '.'}`
+        : vista || `${periodTitulo(p)}${w ? ' · ' + (w.area || '') : ''}. ${foco ? 'Te muestra la lista completa.' : 'Abre el reporte.'}`;
+      res.push({ g: 'Reportes', ic: (xlsx || imprimir) ? '⬇️' : foco ? foco.ic : '📊', t, d, go: { periodo: p, maestro: w && w.id, area: area || (w ? undefined : ''), foco: foco && foco.k, xlsx: xlsx || imprimir } });
+    }
+    return res;
+  }
+  // sugerencias cuando el buscador está vacío
+  const SUGERENCIAS = ['quién no ha llegado hoy', 'faltas de esta quincena', 'retardos de esta semana', 'horas extra de este mes', 'sin salida de la quincena', 'excel de esta quincena', 'excel para imprimir del mes pasado'];
+  function sugerenciasHtml() {
+    S.busq = SUGERENCIAS.map(s => { const r = intencion(normTxt(s))[0]; return r ? { ...r, t: s.charAt(0).toUpperCase() + s.slice(1) } : null; }).filter(Boolean);
+    if (pendientes().length) S.busq.push({ g: 'Sugerencias', ic: '📱', t: `Celulares por registrar (${pendientes().length})`, d: 'Trabajadores que ya escanearon y esperan su alta.', go: { tab: 'maestros', sel: '[data-act=altaAbrir]' } });
+    return `<div class="res"><div class="grp">Prueba con…</div>${S.busq.map((x, i) => `<button class="it" data-act="irBusq" data-k="${i}"><span class="ic">${x.ic}</span><span><span class="tt">${esc(x.t)}</span><div class="ds">${esc(x.d)}</div></span></button>`).join('')}
+      <div class="ds" style="padding:8px 12px">También: “reporte del mes de Sergio”, “retardos de Primaria”, “faltas del 26/11”, “primera quincena de noviembre”, “Excel de la semana pasada de Martha”.</div></div>`;
+  }
+  // tarjeta con la lista del foco buscado (aparece arriba del reporte)
+  function cardFoco() {
+    if (!S.foco) return '';
+    const f = FOCO(S.foco), p = S.periodo, filas = focoFilas(p, S.foco, S.sel);
+    if (!f || !filas) return '';
+    const total = S.foco === 'extra' ? ` · ${hm(filas.reduce((a, x) => a + x.d.extra, 0))} h extra en total` : S.foco === 'horas' ? ` · ${hm(filas.reduce((a, x) => a + x.d.trabajado, 0))} h en total` : S.foco === 'retardos' ? ` · ${filas.reduce((a, x) => a + x.d.retardo, 0)} min en total` : '';
+    return `<div class="card" style="border-color:var(--brand)"><div class="row between"><h2 style="margin:0">${f.ic} ${esc(f.l)} · ${esc(periodTitulo(p))}${S.areaFiltro ? ' · ' + esc(S.areaFiltro) : ''}</h2>
+        <div class="row" style="gap:6px"><button class="btn sm" data-act="xlsx">⬇ Excel</button><button class="btn sm link" data-act="focoX">Quitar búsqueda ✕</button></div></div>
+      <p class="muted small" style="margin:6px 0 10px"><b>${filas.length}</b> ${filas.length === 1 ? 'registro' : 'registros'}${total}. Toca un nombre para ver su detalle o corregir.</p>
+      ${filas.length ? `<div class="tw"><table><thead><tr><th>Trabajador</th><th>Área</th><th>Día</th><th>Detalle</th></tr></thead><tbody>
+        ${filas.map(x => `<tr class="click" data-act="ver" data-id="${esc(x.m.id)}"><td><b>${esc(x.m.nombre)}</b></td><td class="small">${esc(x.m.area || '—')}</td><td>${fmtDay(x.d.k)}</td><td class="small">${esc(x.det || x.d.estado)}</td></tr>`).join('')}
+      </tbody></table></div>` : '<p style="margin:0">✅ No hay registros de este tipo en el periodo.</p>'}</div>`;
+  }
+
   function buscar(qRaw) {
     const q = normTxt(qRaw); if (q.length < 2) return [];
     const VACIAS = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'un', 'una', 'y', 'a', 'al', 'en', 'para', 'como', 'que', 'mi', 'se', 'con', 'por', 'lo', 'le', 'su', 'hago', 'hacer', 'quiero', 'necesito', 'puedo']);
     const pal = q.split(' ').filter(p => p && !VACIAS.has(p)), res = [];
     if (!pal.length) return [];
-    const f = fechaDeTexto(q);
+    const reps = intencion(q); res.push(...reps);
+    const f = reps.length ? null : fechaDeTexto(q);
     if (f) res.push({ g: 'Fecha', ic: '📅', t: `Reporte del ${fmtDay(f)} ${f.slice(0, 4)}`, d: 'Quién llegó, a qué hora y quién faltó ese día.', go: { fecha: f } });
     for (const m of maestrosList()) {
       const n = normTxt(`${m.nombre} ${m.num_empleado || ''} ${m.area || ''} ${m.puesto || ''}`);
@@ -587,18 +725,18 @@
       const n = normTxt(`${d.codigo} ${d.nombre_decl || ''} ${d.area_decl || ''} celular pendiente`);
       if (pal.every(p => n.includes(p))) res.push({ g: 'Celulares por registrar', ic: '📱', t: `Código ${d.codigo}${d.nombre_decl ? ' · ' + d.nombre_decl : ''}`, d: d.area_decl || 'Pendiente de dar de alta', go: { tab: 'maestros', sel: `[data-act=altaAbrir][data-id="${d.id}"]` } });
     }
-    const ay = f ? [] : AYUDA_N.map(a => ({ a, s: pal.reduce((x, p) => x + (a.n.includes(p) ? (normTxt(a.t).includes(p) ? 3 : 1) : 0), 0) })).filter(x => x.s > 0).sort((x, y) => y.s - x.s).slice(0, 6);
+    const ay = f ? [] : AYUDA_N.map(a => ({ a, s: pal.reduce((x, p) => x + (a.n.includes(p) ? (normTxt(a.t).includes(p) ? 3 : 1) : 0), 0) })).filter(x => x.s > 0).sort((x, y) => y.s - x.s).slice(0, reps.length ? 2 : 6);
     for (const { a } of ay) res.push({ g: '¿Cómo se hace?', ic: '💡', t: a.t, d: a.txt, go: a.tour ? { tour: true } : { tab: a.tab, sel: a.sel } });
-    return res.slice(0, 14);
+    return res.slice(0, 16);
   }
   function resultadosHtml() {
+    if (!S.q || normTxt(S.q).length < 2) return sugerenciasHtml();
     const r = S.busq = buscar(S.q || '');
-    if (!S.q || normTxt(S.q).length < 2) return '';
-    if (!r.length) return `<div class="res"><div class="it" style="cursor:default"><span class="ic">🤔</span><span><span class="tt">No encontré “${esc(S.q)}”</span><div class="ds">Prueba con el nombre de un maestro, una fecha (26/11, “ayer”), un código de celular o palabras como “Excel”, “vacaciones”, “horario”, “GPS”.</div></span></div></div>`;
+    if (!r.length) return `<div class="res"><div class="it" style="cursor:default"><span class="ic">🤔</span><span><span class="tt">No encontré “${esc(S.q)}”</span><div class="ds">Prueba con: “faltas de esta semana”, “reporte del mes de Sergio”, “Excel de la quincena pasada”, “retardos de Primaria”, “26/11”, o palabras como “vacaciones”, “horario”, “GPS”.</div></span></div></div>`;
     let g0 = '';
     return `<div class="res">${r.map((x, i) => `${x.g !== g0 ? `<div class="grp">${esc(g0 = x.g)}</div>` : ''}<button class="it" data-act="irBusq" data-k="${i}"><span class="ic">${x.ic}</span><span><span class="tt">${esc(x.t)}</span><div class="ds">${esc(x.d)}</div></span></button>`).join('')}</div>`;
   }
-  const buscadorHtml = () => `<div class="buscador"><div class="caja"><span>🔍</span><input id="qBuscar" type="search" autocomplete="off" value="${esc(S.q || '')}" placeholder="Buscar: un maestro, una fecha, “Excel”, “vacaciones”, “cambiar horario”…" aria-label="Buscar en el panel">
+  const buscadorHtml = () => `<div class="buscador"><div class="caja"><span>🔍</span><input id="qBuscar" type="search" autocomplete="off" value="${esc(S.q || '')}" placeholder="Pregunta lo que necesites: “faltas de esta semana”, “reporte del mes de Sergio”, “Excel de la quincena pasada”…" aria-label="Buscar en el panel">
       ${S.q ? '<button class="btn sm link" data-act="qLimpiar" title="Borrar">✕</button>' : ''}<button class="btn sm" data-act="tour" title="Recorrido por el panel">❔ Tutorial</button></div><div id="qRes">${S.qAbierto ? resultadosHtml() : ''}</div></div>`;
   function resaltar(sel) {
     if (!sel) return;
@@ -613,8 +751,18 @@
     S.qAbierto = false; S.q = '';
     const g = x.go;
     if (g.tour) { iniciarTour(); return; }
+    if (g.periodo) {
+      S.tab = 'reporte'; S.periodo = g.periodo; if (g.periodo.tipo === 'd') S.dia = g.periodo.k;
+      S.sel = g.maestro || null; S.foco = g.foco || null; S.editDay = null; S.csvText = null;
+      if (g.area !== undefined) S.areaFiltro = g.area;
+      if (g.maestro) { const m = maestroById(g.maestro); if (m && S.areaFiltro && m.area !== S.areaFiltro) S.areaFiltro = ''; }
+      render(); window.scrollTo(0, 0);
+      if (S.dataFor !== pid(S.periodo)) await cargar(true, true);
+      if (g.xlsx) await descargarExcel(g.maestro || null);
+      return;
+    }
     if (g.fecha) { S.tab = 'reporte'; S.sel = null; S.periodo = periodOf(parseKey(g.fecha), 'd'); S.dia = g.fecha; render(); await cargar(true); window.scrollTo(0, 0); return; }
-    if (g.maestro) { S.tab = 'reporte'; S.sel = g.maestro; S.editDay = null; render(); window.scrollTo(0, 0); return; }
+    if (g.maestro) { S.tab = 'reporte'; S.sel = g.maestro; S.foco = null; S.editDay = null; render(); window.scrollTo(0, 0); return; }
     if (g.tab) { S.tab = g.tab; S.sel = null; S.editDay = null; if (g.tab === 'historial') S.hist = null; if (g.tab === 'cuenta') { S.usuarios = null; S.sistema = null; } }
     render(); resaltar(g.sel);
   }
@@ -622,7 +770,7 @@
   // Tutorial: recorrido paso a paso por el panel
   const TOUR = [
     { t: 'Bienvenido al panel del checador', p: 'Te enseño en un par de minutos lo que más vas a usar. Puedes salir cuando quieras y volver a verlo con el botón “❔ Tutorial”.' },
-    { tab: 'reporte', sel: '.buscador', t: 'El buscador', p: 'Escribe lo que necesitas con tus palabras: el nombre de un maestro, una fecha (26/11, “ayer”), un código de celular o algo como “contraseña del Excel” o “vacaciones”. Te lleva directo ahí.' },
+    { tab: 'reporte', sel: '.buscador', t: 'El buscador', p: 'Escribe lo que necesitas con tus palabras: “faltas de esta semana”, “reporte del mes de Sergio”, “quién no ha llegado hoy”, “Excel de la quincena pasada de Primaria”, una fecha o “contraseña del Excel”. Te da la respuesta y te lleva directo ahí.' },
     { tab: 'reporte', sel: '[data-act=tipoPer]', t: 'Día, semana, quincena o mes', p: 'Elige qué periodo quieres ver y muévete con las flechas ← →. Las quincenas van del 1 al 15 y del 16 al último día del mes.' },
     { tab: 'reporte', sel: '.stats', t: 'Los números del periodo', p: 'Asistencias, retardos, faltas, horas trabajadas y tiempo extra de todo el personal del periodo que estás viendo.' },
     { tab: 'reporte', sel: '.cal', t: 'El calendario', p: 'Toca un día para ver quién llegó, a qué hora entró y salió, y quién faltó. Se actualiza solo cada minuto.' },
@@ -945,7 +1093,7 @@
     const cargandoOtra = S.dataFor && S.dataFor !== pid(p);
     const r0 = periodRange(p);
     const idx = indices();
-    if (S.sel && maestroById(S.sel) && !cargandoOtra) return viewDetalle(S.sel, idx);
+    if (S.sel && maestroById(S.sel) && !cargandoOtra) return cardFoco() + viewDetalle(S.sel, idx);
     const actual = periodOf(parseKey(D().hoy), p.tipo);
     const esActual = pid(actual) === pid(p);
     const nav = `<div class="card"><div class="row" style="gap:6px;margin-bottom:12px">${TIPOS_P.map(([t, l]) => `<button class="btn sm ${p.tipo === t ? 'primary' : ''}" data-act="tipoPer" data-k="${t}">${l}</button>`).join('')}</div>
@@ -987,7 +1135,7 @@
         <td class="num">${r.t.faltas ? `<span class="pill p-bad">${r.t.faltas}</span>` : 0}</td><td class="num hide-sm">${r.t.justificadas}</td>
         <td class="num hide-sm">${r.t.sinSalida}</td><td class="num">${hm(r.t.minutos) || '0:00'}</td><td class="num hide-sm">${hm(r.t.extra) || '0:00'}</td></tr>`).join('')}</tbody></table></div>
       <p class="muted small" style="margin-bottom:0">Horas tomadas del servidor (hora de Durango). Tolerancia de entrada: ${cfg().tolerancia} min. Las faltas de hoy se cuentan cuando termina el día.</p></div>`;
-    return cardPendientes() + cardSinBio() + nav + stats + hoyCard + table;
+    return cardPendientes() + cardSinBio() + (cargandoOtra ? '' : cardFoco()) + nav + stats + hoyCard + table;
   }
 
   function viewDetalle(mid, idx) {
@@ -1014,7 +1162,9 @@
     }).join('');
     return `<div class="card"><div class="row between"><div class="row"><button class="btn sm" data-act="back">← Todos</button>
         <div><div style="font-weight:700;font-size:16px">${esc(m.nombre)}${m.baja ? ' <span class="pill p-mute">Baja</span>' : ''}</div><div class="muted small">${variosPatrones() ? esc(nombrePatron(patronById(m.patron_id))) + ' · ' : ''}${m.num_empleado ? 'No. ' + esc(m.num_empleado) + ' · ' : ''}Horario ${esc(m.entrada || '—')}–${esc(m.salida || '—')} · ${(m.dias || [1,2,3,4,5]).map(x => DIAS[x]).join(', ')}</div></div></div>
-        <div class="row"><button class="btn sm" data-act="prev">←</button><span class="small" style="font-weight:600">${esc(periodLabel(p))}</span><button class="btn sm" data-act="next">→</button></div></div></div>
+        <div class="row" style="gap:6px">${TIPOS_P.map(([t, l]) => `<button class="btn sm ${p.tipo === t ? 'primary' : ''}" data-act="tipoPer" data-k="${t}">${l}</button>`).join('')}
+          <button class="btn sm" data-act="prev">←</button><span class="small" style="font-weight:600">${esc(periodTitulo(p))}</span><button class="btn sm" data-act="next">→</button>
+          <button class="btn sm primary" data-act="xlsxSolo">⬇ Excel de ${esc(m.nombre.split(' ')[0])}</button></div></div></div>
       <div class="card"><h3>Resumen del periodo</h3><p style="margin:0 0 12px">${t.laborables ? `Asistió <b>${t.asistencias}</b> de <b>${t.laborables}</b> días laborables (${Math.round(100 * t.asistencias / t.laborables)}%). ` : 'Aún no tiene días laborables en este periodo. '}${t.retardos ? `<b>${t.retardos}</b> retardo${t.retardos > 1 ? 's' : ''} (${t.minRetardo} min en total). ` : 'Sin retardos. '}${t.faltas ? `<b style="color:var(--bad)">${t.faltas}</b> falta${t.faltas > 1 ? 's' : ''}. ` : 'Sin faltas. '}${t.justificadas ? `${t.justificadas} justificada${t.justificadas > 1 ? 's' : ''}. ` : ''}${t.sinSalida ? `${t.sinSalida} día${t.sinSalida > 1 ? 's' : ''} sin registrar salida. ` : ''}Horas trabajadas: <b>${hm(t.minutos) || '0:00'}</b>.</p>
         ${calMaestro(m, p, idx)}<p class="muted small" style="margin-bottom:0">Toca un día del calendario para corregirlo.</p></div>
       <div class="stats"><div class="stat"><span>Asistencias</span><b>${t.asistencias}/${t.laborables}</b></div><div class="stat"><span>Retardos</span><b style="color:var(--warn)">${t.retardos}</b></div><div class="stat"><span>Min. de retardo</span><b>${t.minRetardo}</b></div><div class="stat"><span>Faltas</span><b style="color:var(--bad)">${t.faltas}</b></div><div class="stat"><span>Horas</span><b>${hm(t.minutos) || '0:00'}</b></div><div class="stat"><span>Extra</span><b>${hm(t.extra) || '0:00'}</b></div></div>
@@ -1547,12 +1697,16 @@
     if (c.s === X.durC || c.s === X.durT) return hm(Math.round(c.v * 1440)) || '0:00';
     return String(c.v);
   }
-  async function descargarExcel() {
-    const p = S.periodo;
+  async function descargarExcel(solo) {
+    S.xlsSolo = solo || null;
+    try { await descargarExcel0(); } finally { S.xlsSolo = null; }
+  }
+  async function descargarExcel0() {
+    const p = S.periodo, soloM = S.xlsSolo && maestroById(S.xlsSolo);
     const todas = libroExcel(), hojas = todas.filter(h => !h.nombre.startsWith('Cómo'));
     const tsv = () => hojas.flatMap(h => [...Array.from(h.filas, f => f || []), [], []]).map(f => Array.from(f, c => textoCelda(c).replace(/[\t\n]/g, ' ')).join('\t')).join('\n');
     const suf = S.patronFiltro ? '_' + nombrePatron(patronById(S.patronFiltro)).replace(/[^\wáéíóúñÁÉÍÓÚÑ]+/g, '-') : '';
-    const name = `Asistencia_Colegio_Hispanoamericano_${periodSlug(p)}${suf}${S.areaFiltro ? '_' + S.areaFiltro : ''}.xlsx`;
+    const name = `Asistencia_Colegio_Hispanoamericano_${periodSlug(p)}${suf}${soloM ? '_' + soloM.nombre.replace(/[^\wáéíóúñÁÉÍÓÚÑ]+/g, '-') : S.areaFiltro ? '_' + S.areaFiltro : ''}.xlsx`;
     let blob;
     try { blob = libroXlsx(todas, cfg().excel_clave || ''); } catch (e) { S.csvText = tsv(); render(); return; }
     try { await saveFile(blob, name); S.csvText = null; render(); }
@@ -1563,7 +1717,7 @@
   // buscador: resultados mientras escribe (sin redibujar todo el panel)
   const pintarRes = () => { const r = document.getElementById('qRes'); if (r) r.innerHTML = S.qAbierto ? resultadosHtml() : ''; };
   app.addEventListener('input', e => { if (e.target.id !== 'qBuscar') return; S.q = e.target.value; S.qAbierto = true; pintarRes(); });
-  app.addEventListener('focusin', e => { if (e.target.id === 'qBuscar' && S.q) { S.qAbierto = true; pintarRes(); } });
+  app.addEventListener('focusin', e => { if (e.target.id === 'qBuscar') { S.qAbierto = true; pintarRes(); } });
   app.addEventListener('keydown', e => {
     if (e.target.id !== 'qBuscar') return;
     if (e.key === 'Escape') { S.qAbierto = false; pintarRes(); e.target.blur(); }
@@ -1596,7 +1750,7 @@
       case 'resetPass': S.resetFor = id; render(); break;
       case 'resetNo': S.resetFor = null; render(); break;
       case 'refSistema': S.sistema = {}; render(); cargarSistema(); break;
-      case 'tab': S.tab = id; S.sel = null; S.editDay = null; if (id === 'cuenta') { S.usuarios = null; S.sistema = null; } if (id === 'historial') { S.hist = null; } render(); break;
+      case 'tab': S.tab = id; S.sel = null; S.editDay = null; S.foco = null; if (id === 'cuenta') { S.usuarios = null; S.sistema = null; } if (id === 'historial') { S.hist = null; } render(); break;
       case 'prev': case 'next': case 'hoy':
         S.periodo = act === 'hoy' ? periodOf(new Date(), S.periodo.tipo) : periodShift(S.periodo, act === 'prev' ? -1 : 1);
         if (S.periodo.tipo === 'd') S.dia = S.periodo.k;
@@ -1615,11 +1769,13 @@
         S.editDay = null; S.csvText = null; render(); await cargar(true); break;
       }
       case 'corregirDia': S.sel = id; S.editDay = k; render(); { const f = document.getElementById('fAjuste'); if (f) f.scrollIntoView({ block: 'center' }); } break;
-      case 'back': S.sel = null; S.editDay = null; render(); break;
+      case 'back': S.sel = null; S.editDay = null; S.foco = null; render(); break;
       case 'edit': S.editDay = S.editDay === k ? null : k; render(); if (S.editDay && b.classList.contains('cal-d')) { const f = document.getElementById('fAjuste'); if (f) f.scrollIntoView({ block: 'center' }); } break;
       case 'cancelEdit': S.editDay = null; render(); break;
       case 'rmAjuste': if (await op('ajuste_quitar', { maestro_id: S.sel, fecha: k }, 'Corrección eliminada')) { S.editDay = null; render(); } break;
       case 'xlsx': await descargarExcel(); break;
+      case 'xlsxSolo': await descargarExcel(S.sel); break;
+      case 'focoX': S.foco = null; render(); break;
       case 'copycsv': try { await navigator.clipboard.writeText(S.csvText || ''); toast('Copiado'); } catch (_) { toast('Selecciona el texto y cópialo manualmente'); } break;
       case 'closecsv': S.csvText = null; render(); break;
       case 'qrpng': await descargarCartel(); break;
