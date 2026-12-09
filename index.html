@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-ver" content="20261209145453">
+<meta name="app-ver" content="20261209145936">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.webmanifest">
@@ -363,7 +363,7 @@
   function guardarVista() { ls.set('chk_vista', JSON.stringify({ t: Date.now(), tab: S.tab, periodo: S.periodo, sel: S.sel, patronFiltro: S.patronFiltro, areaFiltro: S.areaFiltro, dia: S.dia })); }
   function cerrarSesionLocal(msg) { ss.set('chk_cache', null); ls.set('chk_vista', null); S.token = null; S.yo = null; S.data = null; ls.set('chk_token', null); ls.set('chk_yo', null); S.loginErr = msg || null; render(); }
   // ---------- versión del panel y actualización completa ----------
-  const APP_VER = "20261209145453";
+  const APP_VER = "20261209145936";
   async function versionPublicada() {
     try { const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }); const t = await r.text(); const m = t.match(/name="app-ver" content="([^"]+)"/); return m ? m[1] : null; } catch (e) { return null; }
   }
@@ -771,6 +771,8 @@
   const TOUR = [
     { t: 'Bienvenido al panel del checador', p: 'Te enseño en un par de minutos lo que más vas a usar. Puedes salir cuando quieras y volver a verlo con el botón “❔ Tutorial”.' },
     { tab: 'reporte', sel: '.buscador', t: 'El buscador', p: 'Escribe lo que necesitas con tus palabras: “faltas de esta semana”, “reporte del mes de Sergio”, “quién no ha llegado hoy”, “Excel de la quincena pasada de Primaria”, una fecha o “contraseña del Excel”. Te da la respuesta y te lleva directo ahí.' },
+    { tab: 'reporte', sel: '#qBuscar', t: 'Pregúntale lo que necesites', p: 'Prueba: “faltas de esta quincena”, “retardos de Primaria”, “reporte del mes de Sergio”, “quién no ha llegado”, “horas extra de este mes” o “Excel para imprimir de la semana pasada”. Te muestra la respuesta al momento (cuántos y quiénes), te abre la lista completa y, si pides Excel, lo descarga directo. Al tocar el buscador vacío te sugiere las búsquedas más comunes.' },
+    { tab: 'reporte', sel: '.buscador', t: 'Excel de una sola persona', p: 'Al abrir el detalle de un trabajador puedes elegir día, semana, quincena o mes y descargar su Excel solo con sus registros (botón “Excel de…”). También lo puedes pedir en el buscador: “Excel del mes de Martha”.' },
     { tab: 'reporte', sel: '[data-act=tipoPer]', t: 'Día, semana, quincena o mes', p: 'Elige qué periodo quieres ver y muévete con las flechas ← →. Las quincenas van del 1 al 15 y del 16 al último día del mes.' },
     { tab: 'reporte', sel: '.stats', t: 'Los números del periodo', p: 'Asistencias, retardos, faltas, horas trabajadas y tiempo extra de todo el personal del periodo que estás viendo.' },
     { tab: 'reporte', sel: '.cal', t: 'El calendario', p: 'Toca un día para ver quién llegó, a qué hora entró y salió, y quién faltó. Se actualiza solo cada minuto.' },

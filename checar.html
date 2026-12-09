@@ -174,12 +174,302 @@
     'Cierra el día con orgullo por lo logrado y con humildad para mejorar mañana.',
     'Un buen descanso hoy es un mejor liderazgo mañana. Te lo ganaste.'
   ];
-  const azar = a => a[Math.floor(Math.random() * a.length)];
+  // ---------- frases para el personal docente (por nivel) ----------
+  const FRASES = {
+    Babymicky: {
+      e: [
+        'Hoy eres el lugar seguro de bebés que apenas descubren el mundo. Tu calma es su tranquilidad.',
+        'Cada abrazo, cada canción y cada mirada de hoy construye la confianza de un pequeño. Empieza con el corazón abierto.',
+        'En maternal se enseña con paciencia infinita. Que hoy te sobre ternura para cada llanto y cada risa.',
+        'Los primeros pasos, las primeras palabras… hoy puedes ser testigo de un gran logro. Mantén los ojos atentos.',
+        'Un bebé no recuerda la lección, recuerda cómo lo hiciste sentir. Hoy hazlos sentir amados y seguros.',
+        'Las familias te confían lo más valioso que tienen. Que hoy honres esa confianza con cuidado y cariño.',
+        'Hoy cada rutina cuenta: comer, jugar, descansar. En lo sencillo está el aprendizaje más profundo.',
+        'Tu voz tranquila puede cambiar el día de un pequeño. Empieza con una sonrisa y un buenos días cantado.',
+        'El juego es su manera de aprender. Hoy juega con ellos de verdad: ahí sucede la magia.',
+        'Cuidar a los más pequeños es sembrar seguridad para toda su vida. Gracias por estar aquí hoy.',
+        'Hoy alguno necesitará más brazos y más paciencia. Que te encuentre con energía y con amor.',
+        'Observa con calma: cada gesto de un bebé te cuenta lo que necesita. Hoy escucha con la mirada.',
+        'Los primeros años se quedan para siempre. Hoy eres parte de esa huella.',
+        'Una rutina amorosa da a los bebés la seguridad para explorar. Que hoy tu salón sea su segundo hogar.',
+        'Hoy celebra los pequeños avances: un nuevo sonido, una nueva palabra, un nuevo paso. Todos cuentan.',
+        'La paciencia también se enseña con el ejemplo. Hoy sé ese ejemplo para los más pequeños.',
+        'Cada pañal, cada comida y cada siesta también son cuidado y educación. Nada de lo que haces es poca cosa.',
+        'Hoy tus manos cuidan, tu voz calma y tu presencia enseña. ¡Que sea un gran día en Baby Micky!',
+        'Los bebés aprenden por imitación: hoy imitarán tu alegría. Empieza el día con buen ánimo.',
+        'Un ambiente limpio, tranquilo y alegre es el mejor salón para un bebé. Hoy prepáralo con cariño.',
+        'Hoy acompaña sus emociones sin prisa. Un pequeño que se siente comprendido aprende a confiar.',
+        'Tu trabajo hoy deja raíces profundas, aunque los pequeños no lo puedan decir. Ellos lo sienten.',
+        'Empieza el día recordando por qué elegiste cuidar a los más pequeños. Esa razón te sostendrá hoy.',
+        'Hoy cántales, léeles, háblales: cada palabra que escuchan les abre el mundo.',
+        'Que tu salón hoy huela a juego, a calma y a cariño. Así se aprende a esta edad.'
+      ],
+      s: [
+        'Hoy cuidaste con amor a quienes todavía no pueden decir gracias. Nosotros te lo decimos: gracias.',
+        'Cada bebé regresa hoy a casa un poco más seguro gracias a ti. Ve a descansar con el corazón tranquilo.',
+        'Tu paciencia de hoy fue un regalo silencioso para cada familia. Valió la pena.',
+        'Hubo llantos, risas y abrazos. Todo eso fue aprendizaje, y tú lo hiciste posible.',
+        'Hoy sembraste confianza en los primeros años de vida. No hay trabajo más importante.',
+        'Si hoy fue un día cansado, es porque diste mucho de ti. Descansa: te lo ganaste.',
+        'Piensa en una sonrisa que recibiste hoy de un pequeño. Esa es tu mejor paga del día.',
+        'Cuidar bebés exige cuerpo y corazón. Hoy diste ambos. Recupera fuerzas para mañana.',
+        'Lo que hoy hiciste en lo cotidiano —comer, dormir, jugar— construye seguridad para toda una vida.',
+        'Los pequeños no recordarán este día, pero su forma de confiar en el mundo sí lo llevará. Gracias por eso.',
+        'Hoy fuiste calma en medio de la prisa. Eso también es educar.',
+        'Cierra el día reconociendo tu ternura y tu paciencia: son tu mayor fortaleza.',
+        'Cada familia que recogió hoy a su bebé feliz confía más en el colegio gracias a ti.',
+        'Hoy alguien dio un paso, dijo una palabra o se animó a explorar. Fuiste parte de eso.',
+        'El cuidado amoroso no se ve en un examen, pero se nota en cada niño. Hoy lo diste.',
+        'Deja en la puerta el cansancio y llévate a casa las risas de hoy.',
+        'Mañana será otro día para acompañarlos. Hoy, descansa y cuídate tú también.',
+        'Tu trabajo de hoy fue invisible para muchos, pero fundamental para cada pequeño.',
+        'Gracias por tus brazos, tu voz y tu paciencia de hoy en Baby Micky.',
+        'Un día cuidando bebés es un día construyendo personas seguras. Bien hecho.',
+        'Lo que no salió como esperabas también enseña. Mañana, con calma, se vuelve a intentar.',
+        'Hoy diste seguridad, afecto y juego. Eso es todo lo que un bebé necesita para crecer.',
+        'Reconoce tu esfuerzo de hoy: cuidar a los más pequeños es una gran responsabilidad.',
+        'Llévate la tranquilidad de haberlo hecho con amor. Eso nunca se desperdicia.',
+        'Cerraste un día más dejando huella en los primeros años. ¡Gracias por tu entrega!'
+      ]
+    },
+    Preescolar: {
+      e: [
+        'Hoy un niño descubrirá algo por primera vez a tu lado. Prepárate para su asombro.',
+        'En preescolar se aprende jugando: que hoy tu salón esté lleno de juego con propósito.',
+        'Cada pregunta de un niño es una puerta abierta. Hoy responde con paciencia y con entusiasmo.',
+        'Hoy enseñarás a compartir, a esperar turno y a decir lo que sienten. Eso también es aprendizaje.',
+        'Los pequeños aprenden más de cómo los tratas que de lo que les dices. Hoy trátalos con alegría.',
+        'Un cuento bien contado puede encender la imaginación de todo el grupo. Hoy cuéntalo con ganas.',
+        'Hoy alguno escribirá su nombre o contará hasta diez por primera vez. Celébralo en grande.',
+        'La curiosidad es el motor de esta edad. Hoy no la apagues: aliméntala.',
+        'Cada niño avanza a su ritmo. Hoy mira a cada uno con ojos de oportunidad.',
+        'Las emociones también se enseñan. Hoy ayuda a nombrar lo que sienten y a calmarse.',
+        'Tu entusiasmo es contagioso. Si hoy llegas con energía, el grupo lo sentirá.',
+        'Hoy siembras hábitos que durarán toda la vida: orden, respeto y amor por aprender.',
+        'Un niño que se siente querido se atreve a intentarlo. Hoy dale esa seguridad.',
+        'Canta, baila, pinta y explora con ellos hoy. Así se aprende a esta edad.',
+        'Las familias ven crecer a sus hijos gracias a tu trabajo diario. Hoy cuenta mucho.',
+        'Paciencia, juego y cariño: los tres ingredientes de un gran día en preescolar.',
+        'Hoy observa a cada niño: el que habla poco también tiene mucho que decir.',
+        'Los primeros pasos en la escuela marcan cómo verán el aprendizaje. Hoy hazlo inolvidable.',
+        'Hoy cada "¡yo solito!" es un logro. Dale espacio para que lo intenten.',
+        'Tu salón hoy puede ser el lugar favorito de un niño. Hazlo cálido y alegre.',
+        'Enseñar a convivir es tan importante como enseñar letras y números. Hoy cuida ambas cosas.',
+        'Empieza el día con una sonrisa: es lo primero que tus alumnos van a buscar.',
+        'Hoy los errores son parte del juego. Enséñales a intentarlo otra vez sin miedo.',
+        'Un buen día en preescolar se mide en risas, descubrimientos y abrazos. ¡A llenarlo!',
+        'Hoy eres la primera maestra o el primer maestro que recordarán. Haz que sea un buen recuerdo.'
+      ],
+      s: [
+        'Hoy un niño aprendió algo nuevo gracias a tu paciencia. Esa es la mejor noticia del día.',
+        'Cada risa de tu salón hoy fue también aprendizaje. Gracias por hacerlo posible.',
+        'Enseñar a los más pequeños cansa, porque das mucho de ti. Hoy descansa sin culpa.',
+        'Piensa en un niño que hoy logró algo que ayer no podía. Ese logro también es tuyo.',
+        'Hoy sembraste curiosidad, respeto y alegría. Eso crece aunque no se vea de inmediato.',
+        'Lo que hoy no salió como querías, mañana tendrá otra oportunidad. Así también aprenden ellos.',
+        'Hoy acompañaste emociones grandes en personas pequeñas. Eso requiere un gran corazón.',
+        'Cada familia se llevó hoy a casa a un niño un poco más grande por dentro. Gracias.',
+        'Tu paciencia de hoy enseñó más que cualquier hoja de trabajo.',
+        'Hoy fuiste guía, cantante, cuentacuentos y abrazo. ¡Qué gran jornada!',
+        'Reconoce tu creatividad de hoy: convertir el aprendizaje en juego no es fácil.',
+        'Deja el cansancio en el salón y llévate a casa las ocurrencias de tus alumnos.',
+        'Hoy les enseñaste a convivir. Esa lección la usarán toda su vida.',
+        'Ningún esfuerzo con los niños se pierde. Lo de hoy dará fruto con el tiempo.',
+        'Cierra el día orgulloso de tu entrega: preescolar es la base de todo lo que viene.',
+        'Hoy hubo avances pequeños que son enormes para un niño. Tú los hiciste posibles.',
+        'Descansa: mañana tus alumnos te esperan con la misma energía. Que te encuentren renovado.',
+        'Tu trabajo de hoy fue sembrar amor por aprender. No hay tarea más bonita.',
+        'Si hoy perdiste la paciencia en algún momento, perdónate. Mañana es un nuevo comienzo.',
+        'Gracias por cada "¡muy bien!", cada abrazo y cada canción de hoy.',
+        'Hoy formaste personas, no solo alumnos. Eso es lo que más importa.',
+        'Un niño feliz en la escuela aprende mejor. Hoy lo lograste.',
+        'Hoy pusiste los cimientos de la lectura, los números y la convivencia. ¡Bien hecho!',
+        'Llévate la tranquilidad de haber dado lo mejor de ti a tus pequeños.',
+        'Otro día en preescolar que deja huella. ¡Gracias por tu vocación!'
+      ]
+    },
+    Primaria: {
+      e: [
+        'Hoy un alumno puede descubrir que es bueno para algo. Ayúdalo a encontrarlo.',
+        'Cada lección de hoy es una oportunidad para despertar la curiosidad. Enseña con entusiasmo.',
+        'Leer, escribir, pensar y convivir: hoy siembras habilidades para toda la vida.',
+        'Los niños recuerdan a los maestros que creyeron en ellos. Hoy cree en cada uno.',
+        'Hoy alguien necesitará que le expliques de otra forma. Tu paciencia hará la diferencia.',
+        'Una clase bien preparada da seguridad al maestro y confianza al alumno. ¡A darlo todo!',
+        'Hoy enseña también con el ejemplo: respeto, orden y amabilidad se aprenden viéndolos.',
+        'Cada error de un alumno es una oportunidad para aprender. Hoy recíbelos con calma.',
+        'Que hoy tus alumnos salgan con más preguntas de las que traían. Eso es aprender.',
+        'La primaria forma hábitos que durarán toda la vida. Hoy cuida cada detalle.',
+        'Hoy observa a quien está callado o distraído: a veces necesita más que una explicación.',
+        'Un elogio sincero a tiempo puede cambiar la actitud de un alumno. Regala varios hoy.',
+        'Hoy convierte la lección en reto, en juego o en historia. Así se queda en la memoria.',
+        'Tus alumnos aprenden a ser buenas personas viendo cómo tratas a los demás. Hoy sé ese modelo.',
+        'Empieza el día con energía: el ánimo del maestro marca el ánimo del grupo.',
+        'Hoy un niño puede leer de corrido por primera vez. Prepárate para celebrarlo.',
+        'Enseñar a pensar vale más que enseñar a memorizar. Hoy haz que razonen.',
+        'Cada grupo es distinto y cada niño también. Hoy adapta, escucha y acompaña.',
+        'Las familias confían en ti para formar a sus hijos. Hoy honra esa confianza.',
+        'Hoy pon orden con cariño y exigencia con paciencia. Esa combinación funciona.',
+        'Un salón donde todos se sienten respetados es un salón donde todos aprenden.',
+        'Hoy enséñales a esforzarse y a no rendirse. Esa lección vale más que cualquier calificación.',
+        'Que hoy tu clase despierte las ganas de saber más. Esa chispa es tu mejor logro.',
+        'Hoy eres guía, no solo transmisor. Acompaña el camino de cada alumno.',
+        'Detrás de cada niño hay una historia. Hoy trátalo con la paciencia que merece.'
+      ],
+      s: [
+        'Hoy un alumno entendió algo gracias a ti. Ese momento justifica toda la jornada.',
+        'Enseñar a niños exige energía y corazón. Hoy diste ambos. Descansa.',
+        'Piensa en el alumno que hoy avanzó, aunque sea un poco. Ese avance es tuyo también.',
+        'Lo que no salió perfecto hoy es parte del proceso, para ellos y para ti. Mañana se mejora.',
+        'Hoy formaste hábitos, valores y conocimientos. Ese trabajo deja huella para siempre.',
+        'Tu paciencia de hoy fue una lección en sí misma. Tus alumnos la aprendieron.',
+        'Cada tarea revisada, cada duda resuelta y cada llamada de atención con cariño suman.',
+        'Hoy fuiste ejemplo de respeto y esfuerzo. Eso enseña más que cualquier libro.',
+        'Si hoy fue un día difícil con el grupo, recuerda: los cambios grandes toman tiempo.',
+        'Cierra el día reconociendo tu esfuerzo. Formar niños es una tarea enorme.',
+        'Hoy sembraste curiosidad. Aunque no lo veas, sigue creciendo en cada alumno.',
+        'Deja el cansancio en el salón y llévate a casa los "¡ya entendí!" de hoy.',
+        'Gracias por cada explicación repetida con paciencia. Ahí está la verdadera vocación.',
+        'Hoy tus alumnos se fueron sabiendo un poco más y siendo un poco mejores. Bien hecho.',
+        'Un buen maestro también descansa. Recupera energía para tus alumnos de mañana.',
+        'Lo que hiciste hoy por tu grupo no siempre se agradece en voz alta, pero se nota.',
+        'Hoy creíste en tus alumnos. Esa confianza es la que los hará crecer.',
+        'Tu entrega de hoy es parte de la historia de cada niño. Eso vale mucho.',
+        'Piensa en una sonrisa o un logro de hoy y quédate con ese recuerdo.',
+        'Hoy enseñaste a pensar, a convivir y a esforzarse. ¡Qué gran jornada!',
+        'Mañana habrá nuevas oportunidades. Hoy, date permiso de descansar.',
+        'Cada día en primaria suma a la persona que tus alumnos serán. Gracias por tu parte.',
+        'Reconoce tu creatividad y tu paciencia de hoy: son tus mejores herramientas.',
+        'Si algún alumno te costó trabajo hoy, mañana puede ser el día en que te sorprenda.',
+        'Otro día formando niños con valores y conocimientos. ¡Gracias por tu vocación!'
+      ]
+    },
+    Secundaria: {
+      e: [
+        'Detrás de cada adolescente hay alguien que busca ser escuchado. Hoy escucha antes de corregir.',
+        'Tus alumnos están descubriendo quiénes son. Hoy puedes ser el adulto que les ayude a encontrarse.',
+        'En secundaria no solo enseñas una materia: enseñas a pensar, a decidir y a convivir.',
+        'Hoy alguien en tu salón necesita que creas en él más de lo que él cree en sí mismo.',
+        'La adolescencia es intensa; tu serenidad puede ser su punto de equilibrio hoy.',
+        'Un adolescente respeta a quien lo respeta. Hoy gana su confianza con congruencia.',
+        'Hoy haz que tu clase tenga sentido para su vida. Cuando ven el para qué, aprenden.',
+        'Tus alumnos recordarán cómo los trataste en esta etapa difícil. Hoy hazlo con firmeza y cariño.',
+        'Un reto bien planteado despierta más interés que una regla repetida. Hoy rétalos.',
+        'Hoy alguien estará distraído por algo que no se ve. Mira más allá de la conducta.',
+        'Formar criterio es más importante que llenar el pizarrón. Hoy haz que opinen y argumenten.',
+        'La disciplina con respeto también es una lección de vida. Hoy enséñala con el ejemplo.',
+        'Tus alumnos están a pocos años de decidir su futuro. Hoy siembra en ellos ganas de prepararse.',
+        'Hoy celebra el esfuerzo, no solo el resultado. En esta edad eso los anima a seguir.',
+        'Un buen maestro de secundaria es exigente y cercano a la vez. Hoy sé ambas cosas.',
+        'La tecnología compite por su atención; tu entusiasmo puede ganar la batalla hoy.',
+        'Hoy enséñales a equivocarse sin miedo y a corregir con humildad.',
+        'Cada adolescente tiene un talento esperando que alguien lo vea. Hoy búscalo.',
+        'Empieza el día con energía: tu actitud marca el tono de cada grupo.',
+        'Hoy promueve el respeto entre compañeros: un salón seguro es un salón donde se aprende.',
+        'Tus alumnos imitan más de lo que admiten. Hoy dales algo bueno que imitar.',
+        'Hoy explica con claridad, escucha con paciencia y corrige con respeto.',
+        'En esta etapa una palabra tuya puede marcar una vida. Que hoy sean palabras que impulsen.',
+        'Hoy prepara a tus alumnos para la prepa y para la vida: con conocimiento y con valores.',
+        'Que tus alumnos salgan hoy pensando "esa clase valió la pena". ¡A darlo todo!'
+      ],
+      s: [
+        'Hoy acompañaste a adolescentes en una etapa difícil. Eso requiere paciencia y vocación.',
+        'Tal vez no te lo digan, pero tus alumnos valoran a quien los escucha. Hoy lo hiciste.',
+        'Piensa en un alumno que hoy participó, mejoró o se animó. Ese avance también es tuyo.',
+        'Enseñar en secundaria desgasta, porque cada grupo es un mundo. Hoy descansa sin culpa.',
+        'Lo que hoy no salió como esperabas no define tu trabajo. Mañana es otra oportunidad.',
+        'Hoy formaste criterio, no solo conocimientos. Eso los acompañará toda la vida.',
+        'Tu firmeza con respeto de hoy enseñó más que cualquier sermón.',
+        'Cada adolescente que hoy se sintió tomado en cuenta se va un poco más seguro. Gracias.',
+        'Hoy pusiste límites y diste confianza. Ese equilibrio es lo que más necesitan.',
+        'Si hoy un grupo te costó trabajo, recuerda que los cambios en esta edad se ven con el tiempo.',
+        'Cierra el día reconociendo tu esfuerzo: guiar adolescentes es una gran responsabilidad.',
+        'Hoy alguno descubrió que sí puede. Ese descubrimiento empezó en tu clase.',
+        'Deja en el salón las tensiones del día y llévate lo que sí funcionó.',
+        'Tu ejemplo de hoy —puntualidad, respeto, compromiso— también fue parte de la clase.',
+        'Hoy preparaste a tus alumnos un paso más para la prepa y para la vida. Bien hecho.',
+        'No todos los logros se ven en una calificación. Hoy sembraste algunos que no se ven.',
+        'Gracias por no rendirte con quien más trabajo cuesta. Ahí está la verdadera vocación.',
+        'Un maestro que descansa enseña mejor. Recupera energía para mañana.',
+        'Hoy fuiste un adulto confiable para tus alumnos. En esta etapa eso vale muchísimo.',
+        'Piensa en una conversación o un momento de hoy que valió la pena. Quédate con ese.',
+        'Hoy enseñaste tu materia y también a pensar. Esa es la mejor combinación.',
+        'Mañana tus alumnos volverán con nuevas inquietudes. Hoy, date permiso de desconectarte.',
+        'La huella de un buen maestro de secundaria dura toda la vida. Hoy dejaste la tuya.',
+        'Reconoce tu paciencia de hoy: con adolescentes, es tu mejor herramienta.',
+        'Otro día formando jóvenes con valores y preparación. ¡Gracias por tu entrega!'
+      ]
+    },
+    Docente: {
+      e: [
+        'Hoy un alumno aprenderá algo gracias a ti. Haz que valga la pena.',
+        'Enseñar es dejar huella. Hoy deja una buena en cada alumno.',
+        'Tu preparación de hoy es el respeto que les das a tus alumnos. ¡Manos a la obra!',
+        'Hoy cada alumno merece tu mejor versión. Empieza con energía y buena actitud.',
+        'Los alumnos aprenden más de quien los inspira. Hoy inspíralos.',
+        'Hoy corrige con respeto, explica con paciencia y celebra cada avance.',
+        'Un día de clases bien aprovechado cambia más de lo que imaginas.',
+        'Tu vocación es la razón por la que tus alumnos aman aprender. Hoy compártela.',
+        'Hoy pon a los alumnos al centro de cada decisión. Así nunca te equivocas de rumbo.',
+        'Cada día es una nueva oportunidad para enseñar algo que importe. Aprovecha la de hoy.',
+        'Llega con una sonrisa: es la primera lección que tus alumnos reciben hoy.',
+        'Hoy confía en tus alumnos y en tu capacidad para guiarlos.',
+        'Los grandes logros se construyen con días constantes. Hoy suma uno más.',
+        'Que hoy tu salón sea un lugar donde todos se sientan bienvenidos y capaces.',
+        'Hoy enseña con el ejemplo: puntualidad, respeto y entusiasmo también se aprenden.',
+        'Tu trabajo forma personas. Hoy recuérdalo en cada clase.',
+        'Hoy busca al alumno que más te necesita y dale un poco más de tu tiempo.',
+        'La educación cambia vidas, y hoy tú eres parte de ese cambio.',
+        'Prepárate para escuchar tanto como para enseñar. Hoy ambos importan.',
+        'Hoy da lo mejor de ti: tus alumnos lo notarán, aunque no lo digan.'
+      ],
+      s: [
+        'Hoy enseñaste, acompañaste y cuidaste. Gracias por tu entrega.',
+        'Cada clase de hoy sumó a la vida de tus alumnos. Ve a descansar con orgullo.',
+        'Lo que hoy no salió perfecto, mañana tendrá otra oportunidad.',
+        'Tu esfuerzo de hoy no siempre se ve, pero siempre se nota en tus alumnos.',
+        'Descansa: un maestro con energía enseña mejor mañana.',
+        'Hoy sembraste conocimiento y valores. La cosecha llegará con el tiempo.',
+        'Reconoce tu trabajo de hoy como reconocerías el de tus alumnos: con orgullo.',
+        'Piensa en un buen momento de hoy y llévalo contigo.',
+        'Gracias por tu paciencia y tu compromiso en esta jornada.',
+        'Hoy fuiste parte importante del día de muchos niños y jóvenes. Bien hecho.',
+        'Deja el cansancio en la puerta y llévate a casa lo que sí salió bien.',
+        'Enseñar es una labor que cansa y llena a la vez. Hoy cumpliste con creces.',
+        'Mañana tus alumnos te esperan. Hoy, cuídate y descansa.',
+        'Tu vocación hizo la diferencia hoy. Gracias por compartirla.',
+        'Un día más formando personas. No hay trabajo más valioso.',
+        'Hoy diste lo mejor que tenías. Eso siempre es suficiente.',
+        'Cada explicación, cada consejo y cada sonrisa de hoy contaron.',
+        'Cierra la jornada con la satisfacción del deber cumplido.',
+        'Lo que hiciste hoy por tus alumnos regresará multiplicado algún día.',
+        'Gracias por tu entrega de hoy. El colegio es mejor gracias a maestros como tú.'
+      ]
+    }
+  };
+  const NIVELES = ['Babymicky', 'Preescolar', 'Primaria', 'Secundaria'];
+  // elige una frase sin repetir hasta agotar el banco (se recuerda en este celular)
+  function fraseSinRepetir(pool, clave) {
+    let usadas = []; try { usadas = JSON.parse(localStorage.getItem(clave) || '[]'); } catch (e) {}
+    let libres = pool.map((_, i) => i).filter(i => !usadas.includes(i));
+    if (!libres.length) { usadas = usadas.slice(-3); libres = pool.map((_, i) => i).filter(i => !usadas.includes(i)); }
+    const i = libres[Math.floor(Math.random() * libres.length)];
+    try { localStorage.setItem(clave, JSON.stringify(usadas.concat(i))); } catch (e) {}
+    return pool[i];
+  }
   function fraseCoord(estado) {
-    if (!info || info.area !== 'Coordinadores') return '';
-    if (estado === 'entrada') return `<div class="frase"><b>✨ PARA EMPEZAR EL DÍA</b>${esc(azar(FRASES_ENTRADA))}</div>`;
-    if (estado === 'salida' || estado === 'salida_act') return `<div class="frase"><b>🌙 AL CERRAR LA JORNADA</b>${esc(azar(FRASES_SALIDA))}</div>`;
-    return '';
+    if (!info) return '';
+    const tipo = estado === 'entrada' ? 'e' : (estado === 'salida' || estado === 'salida_act') ? 's' : null;
+    if (!tipo) return '';
+    let pool = null;
+    if (info.area === 'Coordinadores') pool = tipo === 'e' ? FRASES_ENTRADA : FRASES_SALIDA;
+    let clave = `chk_frase_${info.area}_${tipo}`;
+    if (NIVELES.includes(info.area)) {   // 3 de cada 4 veces, frase de su nivel; a veces, una general para maestros
+      if (Math.random() < 0.25) { pool = FRASES.Docente[tipo]; clave = `chk_frase_Docente_${tipo}`; } else pool = FRASES[info.area][tipo];
+    }
+    if (!pool) return '';
+    const f = fraseSinRepetir(pool, clave);
+    return `<div class="frase"><b>${tipo === 'e' ? '✨ PARA EMPEZAR EL DÍA' : '🌙 AL CERRAR LA JORNADA'}</b>${esc(f)}</div>`;
   }
 
   // ---------- pantallas ----------
