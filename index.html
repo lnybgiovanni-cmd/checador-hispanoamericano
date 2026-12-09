@@ -1074,10 +1074,18 @@
     return `<div class="card"><h2>Código QR de la entrada (uno solo para todos)</h2>
       <div class="qrbox"><canvas id="qrCanvas" width="260" height="260"></canvas>
         <div class="grow" style="min-width:240px">
-          <p style="margin-top:0">Imprime este cartel y colócalo en la entrada. Los maestros lo escanean con la <b>cámara</b> de su celular:</p>
-          <ol class="small" style="padding-left:18px"><li><b>Primera vez:</b> el trabajador escribe su nombre y elige su área; tú lo das de alta en “Maestros y celulares”.</li><li>Cada vez que escanea, toca <b>Registrar</b>: su celular confirma que es él (Face ID o huella) y que está dentro del área de checado.</li><li>El primer registro del día es la <b>entrada</b> y el siguiente (10 min o más después) la <b>salida</b>. La hora la pone el servidor, no el celular.</li></ol>
-          <button class="btn primary" data-act="qrpng">Descargar cartel con QR (PNG)</button>
-          <div class="muted small" style="margin-top:8px;word-break:break-all">Enlace: ${esc(QR_URL)}</div></div></div></div>
+          <p style="margin-top:0">Imprime el cartel (tamaño carta) y colócalo en la entrada de cada instalación. Ya trae las instrucciones para el trabajador. Es el mismo QR para todas las áreas.</p>
+          <div class="row" style="gap:8px"><button class="btn primary" data-act="qrpng">⬇ Descargar cartel con QR e instrucciones</button><button class="btn" data-act="copiarPasos">📋 Copiar instrucciones para WhatsApp</button></div>
+          <div class="muted small" style="margin-top:8px;word-break:break-all">Enlace: ${esc(QR_URL)}</div></div></div>
+        <h3 style="margin:18px 0 8px">Qué debe hacer el trabajador, paso a paso</h3>
+        <div class="row" style="align-items:stretch;gap:14px">
+          <div class="grow" style="min-width:260px;background:#fbe9e8;border-radius:12px;padding:12px 14px"><b style="color:var(--accent)">La primera vez</b>
+            <ol class="small" style="padding-left:18px;margin:8px 0 0;line-height:1.55">${PASOS_PRIMERA.map(p => `<li>${esc(p)}</li>`).join('')}</ol></div>
+          <div class="grow" style="min-width:260px;background:var(--brand-soft);border-radius:12px;padding:12px 14px"><b style="color:var(--brand)">Todos los días</b>
+            <ol class="small" style="padding-left:18px;margin:8px 0 0;line-height:1.55">${PASOS_DIARIO.map(p => `<li>${esc(p)}</li>`).join('')}</ol></div></div>
+        <ul class="small muted" style="padding-left:18px;margin:10px 0 0">${AVISOS_CARTEL.map(a => `<li>${esc(a)}</li>`).join('')}</ul>
+        <p class="small muted" style="margin:10px 0 0">Para ti: el primer escaneo del trabajador se guarda y cuenta como su entrada cuando lo das de alta. Después, el primer registro del día es la <b>entrada</b> y el siguiente (10 min o más después), la <b>salida</b>.</p>
+      </div>
       ${cardUbicacion()}
       <div class="card"><h2>Solo desde el Wi-Fi de la escuela (opcional)</h2>
         <p class="muted small" style="margin-top:-6px">Evita que alguien cheque desde su casa con una foto del QR. Funciona si los maestros se conectan al Wi-Fi de la escuela al escanear. Para saber la dirección de la escuela: escanea el QR conectado al Wi-Fi de la escuela, toca Actualizar y elígela abajo.</p>
@@ -1118,6 +1126,24 @@
     ctx.fillStyle = '#000';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect(off + c*cell, off + r*cell, cell, cell);
   }
+  const PASOS_PRIMERA = [
+    'Abre la cámara de tu celular, escanea el código QR y ábrelo en Safari (iPhone) o Chrome (Android).',
+    'Escribe tu nombre completo y elige tu área de trabajo.',
+    'Avísale al contador para que te dé de alta. Tu código de 4 números aparece en pantalla.',
+    'Ya dado de alta, vuelve a escanear: permite tu ubicación y registra tu Face ID o huella (solo esa vez).'
+  ];
+  const PASOS_DIARIO = [
+    'Al llegar, ya dentro del colegio, escanea el código QR.',
+    'Toca “Registrar” y confirma con tu Face ID o tu huella.',
+    'Al salir, vuelve a escanear y toca “Registrar”.',
+    'La hora la pone el sistema. Cada escaneo sirve una sola vez y por 10 minutos.'
+  ];
+  const AVISOS_CARTEL = [
+    '¿No tienes el Face ID o la huella activados? La pantalla te guía paso a paso para activarlos.',
+    'No abras el código desde WhatsApp ni Facebook: usa la cámara del celular.',
+    '¿Algún problema? Acude con el contador.'
+  ];
+  const textoWhats = () => `*Checador de asistencia · Colegio Hispanoamericano*\n\n*La primera vez:*\n${PASOS_PRIMERA.map((p, i) => `${i + 1}. ${p}`).join('\n')}\n\n*Todos los días:*\n${PASOS_DIARIO.map((p, i) => `${i + 1}. ${p}`).join('\n')}\n\n${AVISOS_CARTEL.map(a => '• ' + a).join('\n')}`;
   const loadLogo = () => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = LOGO; });
   async function saveFile(data, filename) {
     const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data]));
@@ -1126,26 +1152,55 @@
     return true;
   }
   async function descargarCartel() {
-    const W = 1240, H = 1754;
+    const W = 1275, H = 1650; // tamaño carta a 150 ppp
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
+    const F = (w, px) => `${w} ${px}px Inter, Arial, sans-serif`;
+    const envolver = (txt, x, y, max, alto) => {
+      const pal = txt.split(' '); let lin = '', n = 0;
+      for (const p of pal) { const t = lin ? lin + ' ' + p : p; if (ctx.measureText(t).width > max && lin) { ctx.fillText(lin, x, y + n * alto); n++; lin = p; } else lin = t; }
+      if (lin) { ctx.fillText(lin, x, y + n * alto); n++; }
+      return n * alto;
+    };
+    const redondo = (x, y, w, h, r, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); ctx.fill(); };
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#14284b'; ctx.fillRect(0, 0, W, 330);
-    ctx.fillStyle = '#d31f2b'; ctx.save(); ctx.translate(W - 420, 300); ctx.rotate(-0.08); ctx.fillRect(0, 0, 520, 46); ctx.restore();
+    // encabezado
+    ctx.fillStyle = '#14284b'; ctx.fillRect(0, 0, W, 230);
+    ctx.fillStyle = '#d31f2b'; ctx.fillRect(0, 230, W, 12);
     const logo = await loadLogo();
-    if (logo) { ctx.save(); ctx.beginPath(); ctx.arc(190, 165, 125, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.clip(); ctx.drawImage(logo, 65, 40, 250, 250); ctx.restore(); }
-    ctx.textAlign = 'left'; ctx.fillStyle = '#d31f2b'; ctx.fillRect(350, 92, 250, 52);
-    ctx.fillStyle = '#fff'; ctx.font = '800 34px Inter, Arial, sans-serif'; ctx.fillText('SECUNDARIA', 366, 131);
-    ctx.font = '800 60px Inter, Arial, sans-serif'; ctx.fillText('Colegio', 350, 210); ctx.fillText('Hispanoamericano', 350, 275);
-    ctx.textAlign = 'center'; ctx.fillStyle = '#14223a'; ctx.font = '800 58px Inter, Arial, sans-serif'; ctx.fillText('Escanea al llegar y al salir', W/2, 440);
-    const y = 480, qs = 800; const qc = document.createElement('canvas'); qc.width = qs; qc.height = qs; drawQR(qc, QR_URL, qs, 28);
-    ctx.drawImage(qc, (W - qs)/2, y); ctx.strokeStyle = '#e1e6ee'; ctx.lineWidth = 4; ctx.strokeRect((W - qs)/2, y, qs, qs);
-    ctx.textAlign = 'left'; ctx.font = '500 36px Inter, Arial, sans-serif'; ctx.fillStyle = '#14223a';
-    ['1.  Abre la cámara de tu celular y apunta al código.', '2.  Toca el enlace que aparece. ¡Listo!', '3.  La 1.ª vez del día es tu entrada; la siguiente, tu salida.']
-      .forEach((l, i) => ctx.fillText(l, 130, y + qs + 90 + i*62));
-    ctx.fillStyle = '#5d6a7e'; ctx.font = '400 27px Inter, Arial, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('Registro electrónico de jornada · Art. 132, fr. XXXIV, Ley Federal del Trabajo', W/2, H - 70);
+    if (logo) { ctx.save(); ctx.beginPath(); ctx.arc(140, 115, 92, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.clip(); ctx.drawImage(logo, 48, 23, 184, 184); ctx.restore(); }
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fff';
+    ctx.font = F(800, 62); ctx.fillText('Colegio Hispanoamericano', 270, 112);
+    ctx.font = F(500, 33); ctx.fillStyle = '#cfd8e8'; ctx.fillText('Checador de asistencia del personal', 270, 164);
+    // título y QR
+    ctx.textAlign = 'center'; ctx.fillStyle = '#14223a'; ctx.font = F(800, 54); ctx.fillText('Escanea al llegar y al salir', W / 2, 318);
+    const qs = 450, qx = (W - qs) / 2, qy = 350;
+    const qc = document.createElement('canvas'); qc.width = qs; qc.height = qs; drawQR(qc, QR_URL, qs, 24);
+    redondo(qx - 14, qy - 14, qs + 28, qs + 28, 24, '#14284b'); redondo(qx - 4, qy - 4, qs + 8, qs + 8, 16, '#fff');
+    ctx.drawImage(qc, qx, qy);
+    // dos columnas de pasos
+    const cy = qy + qs + 44, cw = 575, gap = 35, x1 = (W - (cw * 2 + gap)) / 2, x2 = x1 + cw + gap;
+    const columna = (x, titulo, color, pasos) => {
+      redondo(x, cy, cw, 70, 16, color);
+      ctx.fillStyle = '#fff'; ctx.font = F(800, 34); ctx.textAlign = 'left'; ctx.fillText(titulo, x + 24, cy + 47);
+      let y = cy + 112;
+      pasos.forEach((p, i) => {
+        ctx.beginPath(); ctx.arc(x + 30, y - 11, 22, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = F(800, 26); ctx.textAlign = 'center'; ctx.fillText(String(i + 1), x + 30, y - 2);
+        ctx.textAlign = 'left'; ctx.fillStyle = '#14223a'; ctx.font = F(500, 26);
+        y += Math.max(envolver(p, x + 66, y, cw - 76, 34), 34) + 18;
+      });
+      return y;
+    };
+    const yfin = Math.max(columna(x1, 'La primera vez', '#d31f2b', PASOS_PRIMERA), columna(x2, 'Todos los días', '#14284b', PASOS_DIARIO));
+    // avisos
+    const ya = Math.min(yfin, H - 200);
+    redondo(x1, ya, cw * 2 + gap, 26 + AVISOS_CARTEL.length * 36, 16, '#f3f5f9');
+    ctx.fillStyle = '#3d4a5e'; ctx.font = F(500, 23); ctx.textAlign = 'left';
+    AVISOS_CARTEL.forEach((a, i) => ctx.fillText('•  ' + a, x1 + 24, ya + 40 + i * 36));
+    ctx.fillStyle = '#5d6a7e'; ctx.font = F(400, 20); ctx.textAlign = 'center';
+    ctx.fillText('Registro electrónico de jornada · Art. 132, fr. XXXIV, Ley Federal del Trabajo', W / 2, H - 22);
     const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-    try { await saveFile(blob, 'QR-entrada-checador-Hispanoamericano.png'); } catch (e) { toast('No se pudo descargar aquí. Haz una captura de pantalla del código.'); }
+    try { await saveFile(blob, 'Cartel-QR-checador-Colegio-Hispanoamericano.png'); } catch (e) { toast('No se pudo descargar aquí. Haz una captura de pantalla del código.'); }
   }
 
   // ---------- Excel (se arma aquí mismo: fórmulas, formato y protección con contraseña) ----------
@@ -1534,6 +1589,7 @@
       case 'copycsv': try { await navigator.clipboard.writeText(S.csvText || ''); toast('Copiado'); } catch (_) { toast('Selecciona el texto y cópialo manualmente'); } break;
       case 'closecsv': S.csvText = null; render(); break;
       case 'qrpng': await descargarCartel(); break;
+      case 'copiarPasos': try { await navigator.clipboard.writeText(textoWhats()); toast('Instrucciones copiadas: pégalas en WhatsApp'); } catch (e) { prompt('Copia este texto:', textoWhats()); } break;
       case 'asignar': {
         const mid = S.asignar[id]; if (!mid) { toast('Elige a qué maestro pertenece el celular'); break; }
         const m = maestroById(mid); await op('dispositivo_asignar', { dispositivo_id: id, maestro_id: mid }, `Celular asignado a ${m ? m.nombre : 'el maestro'}`); break;
