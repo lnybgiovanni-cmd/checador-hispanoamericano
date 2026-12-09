@@ -73,7 +73,9 @@
 
   // ---------- Face ID / huella (WebAuthn) ----------
   let bioDisponible = null;
-  try { if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v => { bioDisponible = !!v; }).catch(() => {}); } catch (e) {}
+  // prueba del celular: ¿tiene Face ID / Touch ID / huella o rostro configurado y disponible para el navegador?
+  const uvpaaP = (async () => { try { if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) return !!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) {} return null; })();
+  uvpaaP.then(v => { bioDisponible = v; });
   const b64uAbuf = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0)).buffer;
   const abufAb64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const bioSoportado = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create);
@@ -184,12 +186,23 @@
   function sinBoleto() {
     tarjeta('info', '📷', 'ESCANEA EL QR', '<div class="linea">Para registrar tu entrada o tu salida, escanea con la cámara el código QR de la entrada.</div><div class="linea">Cada escaneo sirve una sola vez y por 10 minutos.</div>');
   }
-  function pantallaSinBio() {
-    tarjeta('bad', '🔒', 'ACTIVA EL DESBLOQUEO DE TU CELULAR', `<div class="linea">El colegio pide confirmar tu identidad con el desbloqueo del celular (Face ID, rostro o huella) y este celular no lo tiene disponible.</div>
-      <div class="ayuda">${esIOS ? '<b>En iPhone:</b> Ajustes → <b>Face ID y código</b> (o Touch ID y código) → configura tu rostro o tu huella. Abre esta página en <b>Safari</b> y vuelve a escanear el QR.'
-        : '<b>En Android:</b> Ajustes → <b>Seguridad</b> (o Pantalla de bloqueo) → configura tu <b>huella</b> o tu <b>rostro</b>. Abre esta página en <b>Chrome</b> y vuelve a escanear el QR.'}</div>
-      <div class="linea">Si tu celular no tiene esta función, avísale al contador.</div>`);
+  async function pantallaSinBio(error) {
+    tarjeta('info', '', '', '<div class="spin"></div><div class="linea">Revisando tu celular…</div>'); app.querySelector('.icon').remove();
+    const uv = await uvpaaP;
+    if (uv === true && bioSoportado()) {  // sí lo tiene: no se manda a autorizar
+      tarjeta('warn', '🔒', 'TU CELULAR SÍ TIENE FACE ID / HUELLA', `<div class="linea">La prueba indica que tu celular sí puede confirmar tu identidad. Toca “Intentar de nuevo” y sigue las indicaciones de tu celular.</div>
+        <div class="linea" style="font-size:14px">Si cambiaste tu rostro o tu huella, o cambiaste de celular, pide al contador que restablezca tu Face ID / huella.</div>
+        <button class="btn" id="btnOtra">Intentar de nuevo</button>`);
+      document.getElementById('btnOtra').onclick = reintentar; return;
+    }
+    let avisado = false;
+    try { const j = await api({ accion: 'chk_sin_bio', t: T, prueba: { api: bioSoportado(), uvpaa: uv, error: error || '' } }); avisado = !!(j.r && j.r.ok); } catch (e) {}
+    tarjeta('info', '🔒', 'TU CELULAR NO TIENE FACE ID NI HUELLA', `<div class="linea">Revisamos tu celular y no tiene ${esIOS ? 'Face ID ni Touch ID' : 'huella ni reconocimiento facial'} disponible para el checador.</div>
+      ${avisado ? '<div class="linea"><b>Ya le avisamos al contador.</b> Cuando te autorice, vuelve a escanear el QR y podrás checar sin Face ID (solo con tu ubicación).</div>' : '<div class="linea">Avísale al contador para que te autorice a checar sin Face ID.</div>'}
+      <div class="ayuda"><b>Si tu celular sí tiene esa función pero está apagada:</b><br>${esIOS ? 'Ajustes → <b>Face ID y código</b> (o Touch ID y código) → configura tu rostro o tu huella. Abre esta página en <b>Safari</b>.'
+        : 'Ajustes → <b>Seguridad</b> (o Pantalla de bloqueo) → configura tu <b>huella</b> o tu <b>rostro</b>. Abre esta página en <b>Chrome</b>.'} Luego vuelve a escanear el QR.</div>`);
   }
+  function reintentar() { resultado = null; info = null; tarjeta('info', '', '', '<div class="spin"></div><div class="linea">Preparando…</div>'); app.querySelector('.icon').remove(); cargar(); }
   function pintar() {
     if (!info || enviando || resultado) return;
     let gps = '';
@@ -205,6 +218,7 @@
     tarjeta('info', '📍', 'REGISTRAR ASISTENCIA', `<div class="fecha">${esc(may(info.fecha))}</div><div class="nombre">${esc(info.nombre)}</div>
       ${info.sede ? `<div class="lugar">${esc(info.sede.nombre || 'Colegio')} · dentro de ${info.sede.radio} m</div>` : ''}
       <div class="linea">Toca el botón para registrar tu <b>entrada</b> o tu <b>salida</b>. La hora la pone el servidor.</div>
+      ${info.bio_exento ? '<div class="linea" style="font-size:14px">🔓 El contador te autorizó a checar sin Face ID / huella.</div>' : ''}
       ${info.pedir_bio && info.bio && info.bio.modo === 'reg' ? `<div class="linea" style="font-size:14px">Es la primera vez: tu celular te pedirá guardar tu ${NOMBRE_BIO} para el checador.</div>` : ''}
       <button class="btn" id="btnReg" ${listo ? '' : 'disabled'}>${txtBtn}</button>
       ${info.pedir_gps && gpsErr && gpsErr !== 'no_soportado' ? '<button class="btn sec" id="btnRetry">Intentar de nuevo</button>' : ''}
@@ -226,7 +240,7 @@
     if (enviando || !info) return;
     let bio = null;
     if (info.pedir_bio) {
-      if (!bioSoportado() || bioDisponible === false) { pantallaSinBio(); return; }
+      if (!bioSoportado() || bioDisponible === false) { pantallaSinBio('sin_funcion'); return; }
       const o = info.bio; info.bio = null;
       if (!o) { await cargar(); return; }
       try { bio = await pedirBio(o); }
@@ -272,9 +286,12 @@
       ${v.lineas.filter(Boolean).map(l => `<div class="linea">${l}</div>`).join('')}${v.extra || ''}${fraseCoord(j.r && j.r.estado)}
       ${j.r && j.r.verificado === true ? `<div class="linea" style="font-weight:700;font-size:14px;margin-top:12px">🔒 Verificado con ${NOMBRE_BIO}</div>` : ''}
       ${v.ayuda ? ayudaPermiso() : ''}
-      ${v.retry ? '<button class="btn" id="btnOtra">Intentar de nuevo</button>' : ''}`);
+      ${v.retry ? '<button class="btn" id="btnOtra">Intentar de nuevo</button>' : ''}
+      ${j.r && (j.r.estado === 'bio_fallo' || j.r.estado === 'bio_requerido') ? `<button class="btn sec" id="btnSinBio">Mi celular no tiene ${esIOS ? 'Face ID' : 'huella'}</button>` : ''}`);
     const b = document.getElementById('btnOtra');
-    if (b) b.onclick = () => { resultado = null; info = null; tarjeta('info', '', '', '<div class="spin"></div><div class="linea">Preparando…</div>'); app.querySelector('.icon').remove(); if (watchId == null) { fix = null; } cargar(); };
+    if (b) b.onclick = () => { if (watchId == null) { fix = null; } reintentar(); };
+    const sb = document.getElementById('btnSinBio');
+    if (sb) sb.onclick = () => pantallaSinBio(j.r.estado);
   }
   cargar();
 })();

@@ -514,6 +514,7 @@
     { t: 'Cambiar el área de alguien', kw: 'area cambiar babymicky preescolar primaria secundaria intendencia coordinadores administrativos', txt: 'En Maestros y celulares, en la columna Área, elige la nueva área.', tab: 'maestros', sel: 'select[data-field=area]' },
     { t: 'Dar de baja a un trabajador', kw: 'baja despedir renuncia quitar trabajador', txt: 'En Maestros y celulares toca “Baja” en su renglón y elige la fecha. Sus registros se conservan.', tab: 'maestros', sel: '[data-act=baja]' },
     { t: 'Cambió de celular', kw: 'cambio celular nuevo telefono perdio robo otro celular', txt: 'Cuando escanee con el celular nuevo le saldrá un código: asígnalo en “Celulares por registrar” y quita el celular anterior con la ×.', tab: 'maestros' },
+    { t: 'Celular sin Face ID ni huella', kw: 'no tiene face id huella biometrico autorizar sin celular viejo excepcion permiso', txt: 'Si el celular no tiene Face ID ni huella, al checar hace una prueba automática y te aparece en “Celulares sin Face ID / huella”. Ahí lo autorizas; también puedes quitar la autorización desde su celular en la lista (🔓).', tab: 'maestros' },
     { t: 'Restablecer Face ID o huella', kw: 'face id huella biometrico restablecer no reconoce', txt: 'En Maestros y celulares toca el candado 🔒 junto a su celular. En su siguiente checada lo registra otra vez.', tab: 'maestros' },
     { t: 'Ubicación de checado (GPS)', kw: 'gps ubicacion metros radio distancia lugar secundaria instalacion', txt: 'En Código QR y patrones → “Ubicación de checado”. Párate en el lugar con el panel abierto en tu celular y toca “Usar mi ubicación actual”, luego Guardar.', tab: 'config', sel: '#fSedes' },
     { t: 'Vacaciones y días inhábiles', kw: 'vacaciones inhabil festivo puente suspension permiso dias libres', txt: 'En Vacaciones y permisos escribe, por ejemplo, “del 21 de diciembre al 6 de enero son vacaciones”. El sistema te muestra lo que entendió antes de guardar.', tab: 'periodos', sel: '#fIndicacion' },
@@ -627,7 +628,7 @@
     else if (!S.data) {
       html += `<div class="card loading">${S.err ? `<div class="warnbox" style="text-align:left">${esc(S.err)}</div><p><button class="btn" data-act="reload">Reintentar</button></p>` : 'Cargando información…'}</div>`;
     } else {
-      const tabs = [['reporte', 'Reporte'], ['maestros', `Maestros y celulares${pendientes().length ? ` (${pendientes().length})` : ''}`], ['periodos', 'Vacaciones y permisos'], ['config', 'Código QR y patrones'], ['historial', 'Historial'], ['cuenta', esAdmin() ? 'Administración' : 'Mi contraseña']];
+      const tabs = [['reporte', 'Reporte'], ['maestros', `Maestros y celulares${pendientes().length + sinBioPend().length ? ` (${pendientes().length + sinBioPend().length})` : ''}`], ['periodos', 'Vacaciones y permisos'], ['config', 'Código QR y patrones'], ['historial', 'Historial'], ['cuenta', esAdmin() ? 'Administración' : 'Mi contraseña']];
       html += `<div class="tabs">${tabs.map(([id, l]) => `<button class="tab ${S.tab === id ? 'on' : ''}" data-act="tab" data-id="${id}">${l}</button>`).join('')}</div>`;
       html += buscadorHtml();
       if (S.tour == null && !S.tourOfrecido && !ls.get('chk_tour_visto')) { S.tourOfrecido = true; S.tour = 0; }
@@ -667,6 +668,23 @@
         <td style="white-space:nowrap"><select data-asig="${esc(d.id)}"><option value="">Elige…</option>${ms.map(m => `<option value="${esc(m.id)}" ${S.asignar[d.id] === m.id ? 'selected' : ''}>${esc(m.nombre)}</option>`).join('')}</select>
           <button class="btn sm" data-act="asignar" data-id="${esc(d.id)}" ${S.busy ? 'disabled' : ''}>Asignar</button> <button class="btn sm link" data-act="descartar" data-id="${esc(d.id)}">Descartar</button></td></tr>
         ${S.altaAbierta === d.id ? formAlta(d) : ''}`).join('')}
+      </tbody></table></div></div>`;
+  }
+  // celulares que comprobaron no tener Face ID / huella y esperan autorización del contador
+  const sinBioPend = () => D().dispositivos.filter(d => d.maestro_id && d.bio_reporte && !d.bio_exento && !d.bio);
+  function pruebaTxt(d) {
+    const pr = d.bio_prueba || {}, nav = /CriOS|Chrome/.test(pr.ua || '') ? 'Chrome' : /FxiOS|Firefox/.test(pr.ua || '') ? 'Firefox' : /Safari/.test(pr.ua || '') ? 'Safari' : 'su navegador';
+    const r = pr.api === false ? `el navegador (${nav}) no permite usar Face ID / huella` : pr.uvpaa === false ? 'el celular no tiene Face ID, Touch ID, huella ni rostro configurados' : 'no se pudo confirmar con Face ID / huella';
+    return `${device(pr.ua || d.ua)} · ${nav}: ${r}`;
+  }
+  function cardSinBio() {
+    const ps = sinBioPend(); if (!ps.length || (D().config || {}).pedir_biometria === false) return '';
+    return `<div class="card" style="border-color:var(--warn)"><h2>Celulares sin Face ID / huella (${ps.length})</h2>
+      <p class="muted small" style="margin-top:-6px">Estos trabajadores intentaron checar y su celular hizo una prueba automática: no tiene Face ID ni huella disponibles. Si lo autorizas, podrá checar sin Face ID (se sigue revisando su ubicación y que sea su celular registrado). Antes de autorizar, si puedes, revisa su celular en persona: a veces solo hay que activar la función.</p>
+      <div class="tw"><table><thead><tr><th>Trabajador</th><th>Resultado de la prueba del celular</th><th>Fecha</th><th></th></tr></thead><tbody>
+      ${ps.map(d => { const m = maestroById(d.maestro_id); return `<tr><td><b>${esc(m ? m.nombre : '—')}</b><div class="small muted">${esc(m && m.area || '')} · código ${esc(d.codigo)}</div></td>
+        <td class="small">${esc(pruebaTxt(d))}</td><td class="small">${esc(fmtTs(d.bio_reporte))}</td>
+        <td style="white-space:nowrap"><button class="btn sm primary" data-act="bioExento" data-id="${esc(d.id)}" data-k="1" ${S.busy ? 'disabled' : ''}>Autorizar sin Face ID</button></td></tr>`; }).join('')}
       </tbody></table></div></div>`;
   }
   async function altaCelular(dispId, datos) {
@@ -936,7 +954,7 @@
         <td class="num">${r.t.faltas ? `<span class="pill p-bad">${r.t.faltas}</span>` : 0}</td><td class="num hide-sm">${r.t.justificadas}</td>
         <td class="num hide-sm">${r.t.sinSalida}</td><td class="num">${hm(r.t.minutos) || '0:00'}</td><td class="num hide-sm">${hm(r.t.extra) || '0:00'}</td></tr>`).join('')}</tbody></table></div>
       <p class="muted small" style="margin-bottom:0">Horas tomadas del servidor (hora de Durango). Tolerancia de entrada: ${cfg().tolerancia} min. Las faltas de hoy se cuentan cuando termina el día.</p></div>`;
-    return cardPendientes() + nav + stats + hoyCard + table;
+    return cardPendientes() + cardSinBio() + nav + stats + hoyCard + table;
   }
 
   function viewDetalle(mid, idx) {
@@ -995,7 +1013,7 @@
       ${ms.map(m => {
         const cs = cels[m.id] || [];
         const dias = m.dias || [1,2,3,4,5];
-        const cel = cs.length ? cs.map(d => `<span class="chip" title="Registrado ${esc(fmtTs(d.asignado))} · último uso ${esc(fmtTs(d.ultimo_uso))}">${esc(device(d.ua))} · ${esc(d.codigo)}${d.bio ? `<button title="Face ID / huella registrado. Tocar para restablecerlo" data-act="bioReset" data-id="${esc(d.id)}" style="font-size:11px">🔒</button>` : ''}<button title="Quitar este celular" data-act="quitarCel" data-id="${esc(d.id)}">×</button></span>`).join(' ')
+        const cel = cs.length ? cs.map(d => `<span class="chip" title="Registrado ${esc(fmtTs(d.asignado))} · último uso ${esc(fmtTs(d.ultimo_uso))}">${esc(device(d.ua))} · ${esc(d.codigo)}${d.bio ? `<button title="Face ID / huella registrado. Tocar para restablecerlo" data-act="bioReset" data-id="${esc(d.id)}" style="font-size:11px">🔒</button>` : ''}${d.bio_exento ? `<button title="Autorizado a checar sin Face ID / huella. Tocar para quitar la autorización" data-act="bioExento" data-id="${esc(d.id)}" data-k="0" style="font-size:11px;width:auto;padding:0 4px">🔓 sin Face ID</button>` : ''}<button title="Quitar este celular" data-act="quitarCel" data-id="${esc(d.id)}">×</button></span>`).join(' ')
           : '<span class="pill p-mute">Sin celular</span>';
         const acciones = m.baja ? `<span class="muted small">Baja ${esc(m.baja)}</span> <button class="btn sm" data-act="reactivar" data-id="${esc(m.id)}">Reactivar</button>`
           : S.confirmBaja === m.id ? `<form id="fBaja" data-id="${esc(m.id)}" class="row" style="flex-wrap:nowrap"><input type="date" name="baja" value="${esc(hoy)}" required><button class="btn sm danger solid" type="submit">Dar de baja</button><button class="btn sm" type="button" data-act="bajaNo">No</button></form>`
@@ -1008,7 +1026,7 @@
           <td>${cel}</td><td style="white-space:nowrap">${acciones}</td></tr>`;
       }).join('')}</tbody></table></div>
       <p class="muted small" style="margin-bottom:0">Los cambios se guardan al salir de cada campo. Un cambio de horario aplica desde el siguiente escaneo; los días ya checados conservan su horario. Si un maestro cambia de celular o borra los datos del navegador, al escanear le saldrá un código nuevo: asígnalo y quita el anterior. Los maestros no se borran: al darlos de baja sus registros se conservan (art. 804 LFT).</p>` : '<p class="muted">Todavía no hay maestros.</p>'}</div>`;
-    return cardPendientes() + add + list;
+    return cardPendientes() + cardSinBio() + add + list;
   }
 
   const SEDES = [['principal', 'Instalación principal', 'Babymicky, Preescolar, Primaria, Intendencia, Coordinadores y Administrativos'], ['secundaria', 'Secundaria', 'Solo el personal del área de Secundaria']];
@@ -1528,6 +1546,12 @@
         await op('maestro_campo', { id, campo: 'dias', valor: next }); break;
       }
       case 'miUbic': miUbicacion(k); return;
+      case 'bioExento': {
+        const d = D().dispositivos.find(x => x.id === id), m = d && maestroById(d.maestro_id);
+        if (k === '1' ? confirm(`¿Autorizar a ${m ? m.nombre : 'este trabajador'} a checar sin Face ID / huella?\n\nSu celular comprobó: ${d ? pruebaTxt(d) : ''}.\nSe seguirá revisando su ubicación y que sea su celular registrado.`) : confirm('¿Quitar la autorización? Volverá a pedirle Face ID / huella al checar.'))
+          await op('bio_exento', { id, valor: k === '1' }, k === '1' ? 'Autorizado a checar sin Face ID / huella' : 'Se le volverá a pedir Face ID / huella');
+        break;
+      }
       case 'bioReset': if (confirm('¿Restablecer el Face ID / huella de este celular? En su siguiente checada se le pedirá registrarlo otra vez.')) await op('bio_reset', { id }, 'Face ID / huella restablecido'); break;
       case 'altaAbrir': S.altaAbierta = S.altaAbierta === id ? null : id; render(); break;
       case 'altaCerrar': S.altaAbierta = null; render(); break;
