@@ -960,7 +960,7 @@
   const xTime = t => { const v = toMin(t); return v == null ? null : v / 1440; };
   const xNum = v => String(+(+v).toPrecision(15));
   // estilos (índices de styles.xml)
-  const X = { titulo: 1, neg: 2, nota: 3, enc: 4, txt: 5, fecha: 6, horaE: 7, horaC: 8, durC: 9, entC: 10, txtC: 11, txtE: 12, centro: 13, durT: 14, entT: 15, txtT: 16, ajuste: 17, txtEc: 18, entE: 19, fechaN: 20, horaCS: 21 };
+  const X = { titulo: 1, neg: 2, nota: 3, enc: 4, txt: 5, fecha: 6, horaE: 7, horaC: 8, durC: 9, entC: 10, txtC: 11, txtE: 12, centro: 13, durT: 14, entT: 15, txtT: 16, ajuste: 17, txtEc: 18, entE: 19, fechaN: 20, horaCS: 21, horaP: 22, horaSP: 23, durP: 24, entP: 25, centroL: 26, centroB: 27 };
   const STYLES = (() => {
     const b = '<left style="thin"><color rgb="FFC9D1DD"/></left><right style="thin"><color rgb="FFC9D1DD"/></right><top style="thin"><color rgb="FFC9D1DD"/></top><bottom style="thin"><color rgb="FFC9D1DD"/></bottom><diagonal/>';
     const fill = rgb => `<fill><patternFill patternType="solid"><fgColor rgb="${rgb}"/><bgColor indexed="64"/></patternFill></fill>`;
@@ -969,7 +969,8 @@
       xf(0, 0, 0, 0, 'general'), xf(0, 3, 0, 0, 'left'), xf(0, 1, 0, 0, 'left'), xf(0, 4, 0, 0, 'left', 1), xf(0, 2, 2, 1, 'center', 1),
       xf(0, 0, 0, 1, 'left'), xf(164, 0, 0, 1, 'center'), xf(165, 0, 3, 1, 'center'), xf(165, 0, 4, 1, 'center'), xf(166, 0, 4, 1, 'center'),
       xf(1, 0, 4, 1, 'center'), xf(0, 0, 4, 1, 'left'), xf(0, 0, 3, 1, 'left'), xf(0, 0, 0, 1, 'center'), xf(166, 1, 5, 1, 'center'),
-      xf(1, 1, 5, 1, 'center'), xf(0, 1, 5, 1, 'left'), xf(0, 0, 0, 1, 'left', 1), xf(0, 0, 3, 1, 'center'), xf(1, 1, 3, 1, 'center'), xf(164, 1, 0, 0, 'left'), xf(167, 0, 4, 1, 'center')
+      xf(1, 1, 5, 1, 'center'), xf(0, 1, 5, 1, 'left'), xf(0, 0, 0, 1, 'left', 1), xf(0, 0, 3, 1, 'center'), xf(1, 1, 3, 1, 'center'), xf(164, 1, 0, 0, 'left'), xf(167, 0, 4, 1, 'center'),
+      xf(165, 0, 0, 1, 'center'), xf(167, 0, 0, 1, 'center'), xf(166, 0, 0, 1, 'center'), xf(1, 0, 0, 1, 'center'), xf(0, 0, 0, 0, 'center'), xf(0, 1, 0, 0, 'center')
     ];
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="4"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="hh:mm"/><numFmt numFmtId="166" formatCode="[h]:mm"/><numFmt numFmtId="167" formatCode="hh:mm:ss"/></numFmts>
@@ -1006,7 +1007,7 @@
     e.setUint32(0, 0x06054b50, true); e.setUint16(8, archivos.length, true); e.setUint16(10, archivos.length, true); e.setUint32(12, tam, true); e.setUint32(16, off, true);
     return new Blob([...partes, ...central, new Uint8Array(e.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   }
-  const nuevaHoja = nombre => ({ nombre, filas: [], alto: {}, cols: [], merges: [], freeze: null, filtro: null, valid: [], titulos: null, color: 'FF14284B' });
+  const nuevaHoja = nombre => ({ nombre, filas: [], alto: {}, cols: [], merges: [], freeze: null, filtro: null, valid: [], titulos: null, color: 'FF14284B', orient: 'landscape', saltos: [] });
   const qHoja = n => `'${n.replace(/'/g, "''")}'`;
   function hojaXml(h, hash) {
     const filas = h.filas.map((fila, r) => {
@@ -1035,8 +1036,9 @@
       + (h.filtro ? `<autoFilter ref="${h.filtro}"/>` : '')
       + (h.merges.length ? `<mergeCells count="${h.merges.length}">${h.merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '')
       + (h.valid.length ? `<dataValidations count="${h.valid.length}">${h.valid.map(v => `<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="Valor no válido" error="Escribe Sí o deja la celda vacía." sqref="${v.ref}"><formula1>${xEsc(v.lista)}</formula1></dataValidation>`).join('')}</dataValidations>` : '')
-      + `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="1" orientation="landscape" fitToWidth="1" fitToHeight="0"/>`
-      + `<headerFooter><oddFooter>${xEsc('&L' + h.nombre + '&RPágina &P de &N')}</oddFooter></headerFooter></worksheet>`;
+      + `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="1" orientation="${h.orient}" fitToWidth="1" fitToHeight="0"/>`
+      + `<headerFooter><oddFooter>${xEsc('&L' + h.nombre + '&RPágina &P de &N')}</oddFooter></headerFooter>`
+      + (h.saltos.length ? `<rowBreaks count="${h.saltos.length}" manualBreakCount="${h.saltos.length}">${h.saltos.map(r => `<brk id="${r}" max="16383" man="1"/>`).join('')}</rowBreaks>` : '') + `</worksheet>`;
   }
   function libroXlsx(hojas, clave) {
     const hash = clave ? claveHash(clave) : '';
@@ -1087,6 +1089,52 @@
     h.merges.push(`A1:${U}1`, `A2:${U}2`, `A6:${U}6`, 'A5:B5', `C5:${U}5`, 'B3:D3', 'B4:D4', 'E4:F4', 'H4:I4', 'H3:J3', ...(conTol ? [`B7:G7`, `I7:${U}7`] : [`A7:${U}7`]));
     h.alto[5] = 26;
   }
+  // Hoja para imprimir y entregar a la autoridad: una página vertical por trabajador, con su resumen y firmas
+  function hojaPorTrabajador(nombre, pt, p, bloques, q, qr) {
+    const c = cfg(), h = nuevaHoja(nombre);
+    h.orient = 'portrait'; h.color = 'FF1C7C4A'; h.cols = [13, 6, 11, 11, 11, 11, 10, 9, 34];
+    const diasTxt = ds => { const o = [1, 2, 3, 4, 5, 6, 0].filter(x => (ds || [1, 2, 3, 4, 5]).includes(x)); return o.join() === '1,2,3,4,5' ? 'Lunes a viernes' : o.map(x => DIAS[x]).join(', '); };
+    let R = 0;
+    const fila = (cells, alto) => { h.filas[R] = cells; if (alto) h.alto[R] = alto; return R++; };
+    const unir = (a, b) => h.merges.push(`${a}${R + 1}:${b}${R + 1}`);
+    if (!bloques.length) { fila([{ v: 'No hay trabajadores en esta quincena.', s: X.nota }]); return h; }
+    for (const { m, tot, filasM, resFila } of bloques) {
+      unir('A', 'I'); fila([{ v: c.escuela.toUpperCase(), s: X.titulo }], 22);
+      unir('A', 'I'); fila([{ v: `Registro de jornada laboral (entradas y salidas) · Quincena del ${periodLabel(p)}`, s: X.neg }]);
+      unir('A', 'I'); fila([{ v: `Patrón: ${pt.razon_social || nombrePatron(pt)}${pt.rfc ? ' · RFC: ' + pt.rfc : ''}${pt.registro_patronal ? ' · Registro patronal IMSS: ' + pt.registro_patronal : ''}` }]);
+      if (pt.domicilio) { unir('A', 'I'); fila([{ v: `Domicilio del centro de trabajo: ${pt.domicilio}` }]); }
+      R++;
+      unir('B', 'F'); unir('H', 'I'); fila([{ v: 'Trabajador:', s: X.neg }, { v: m.nombre, s: X.neg }, null, null, null, null, { v: 'Área:', s: X.neg }, { v: m.area || '—' }]);
+      unir('B', 'C'); unir('E', 'F'); unir('H', 'I'); fila([{ v: 'No. empleado:', s: X.neg }, { v: m.num_empleado || '—' }, null, { v: 'Puesto:', s: X.neg }, { v: m.puesto || 'Docente' }, null, { v: 'Horario:', s: X.neg }, { v: `${m.entrada || '—'} a ${m.salida || '—'}, ${diasTxt(m.dias).toLowerCase()}` }]);
+      R++;
+      fila(['Fecha', 'Día', 'Entrada registrada', 'Salida registrada', 'Entrada considerada', 'Horas trabajadas', 'Tiempo extra', 'Retardo (min)', 'Incidencia / observaciones'].map(v => ({ v, s: X.enc })), 30);
+      const d0 = R + 1;
+      for (const { n, d, v } of filasM) {
+        const a = col => `${q}!${col}${n}`;
+        fila([{ f: a('C'), v: xDate(d.k), s: X.fecha }, { f: a('D'), v: DIAS[parseKey(d.k).getDay()], s: X.centro },
+          { f: `IF(${a('H')}="","",${a('H')})`, v: d.e ? xTime(d.e) : '', s: X.horaP }, { f: `IF(${a('I')}="","",${a('I')})`, v: d.s ? xTime(d.s) : '', s: X.horaP },
+          { f: a('J'), v: v.J == null ? '' : v.J / 1440, s: X.horaSP }, { f: a('K'), v: v.K == null ? '' : v.K / 1440, s: X.durP }, { f: a('L'), v: v.L == null ? '' : v.L / 1440, s: X.durP },
+          { f: `IF(${a('M')}>0,${a('M')},"")`, v: v.M > 0 ? v.M : '', s: X.entP },
+          { f: `${a('O')}&IF(${a('P')}<>""," · "&${a('P')},"")`, v: v.O + (d.nota ? ' · ' + d.nota : ''), s: X.ajuste }]);
+      }
+      const d1 = R;
+      const tf = (col, val, st) => d1 >= d0 ? { f: `SUM(${col}${d0}:${col}${d1})`, v: val, s: st } : { v: val, s: st };
+      unir('A', 'E'); fila([{ v: 'Totales de la quincena', s: X.txtT }, { v: '', s: X.txtT }, { v: '', s: X.txtT }, { v: '', s: X.txtT }, { v: '', s: X.txtT },
+        tf('F', tot.min / 1440, X.durT), tf('G', tot.extra / 1440, X.durT), tf('H', tot.minRet, X.entT), { v: '', s: X.txtT }]);
+      const rs = col => `${qr}!${col}${resFila}`;
+      unir('A', 'I'); fila([{ f: `"Días laborables: "&${rs('F')}&"   ·   Asistencias: "&${rs('G')}&"   ·   Faltas: "&${rs('J')}&"   ·   Retardos: "&${rs('H')}&"   ·   Justificadas: "&${rs('K')}&"   ·   Sin salida: "&${rs('L')}`,
+        v: `Días laborables: ${tot.lab}   ·   Asistencias: ${tot.asis}   ·   Faltas: ${tot.faltas}   ·   Retardos: ${tot.ret}   ·   Justificadas: ${tot.just}   ·   Sin salida: ${tot.sinS}`, s: X.neg }], 20);
+      unir('A', 'I'); fila([{ v: `Las horas las registra el servidor del checador (hora de Durango) cuando el trabajador escanea el QR. "Entrada considerada": si llegó más de 5 minutos antes de su entrada, las horas se cuentan desde un minuto antes de su horario; tolerancia de entrada: ${c.tolerancia} min.`, s: X.nota }], 28);
+      unir('A', 'I'); fila([{ v: 'Manifiesto que los registros anteriores corresponden a mis horas de entrada y salida de esta quincena.', s: X.nota }]);
+      R += 2;
+      unir('A', 'D'); unir('F', 'I'); fila([{ v: '______________________________', s: X.centroL }, null, null, null, null, { v: '______________________________', s: X.centroL }]);
+      unir('A', 'D'); unir('F', 'I'); fila([{ v: 'Firma del trabajador', s: X.centroB }, null, null, null, null, { v: 'Firma del patrón o representante', s: X.centroB }]);
+      unir('A', 'D'); fila([{ v: m.nombre, s: X.centroL }]);
+      h.saltos.push(R); R++;
+    }
+    h.saltos.pop();
+    return h;
+  }
   function libroExcel() {
     const p = S.periodo, c = cfg(), hoy = D().hoy, idx = indices(); idx.aj = {}; // solo los escaneos tal como se registraron
     const lista = S.patronFiltro ? [patronById(S.patronFiltro)] : patrones().filter(pt => pt.activo || maestrosDePeriodo(p, pt.id).length);
@@ -1104,12 +1152,13 @@
       det.alto[7] = 40; det.cols = [9, 34, 11, 6, 16, 10.5, 10.5, 10.5, 10.5, 10.5, 10.5, 9, 9, 10.5, 26, 32, 15];
       let r = 8; const bloques = [];
       for (const m of ms) {
-        const ini = r, tot = { lab: 0, asis: 0, ret: 0, minRet: 0, faltas: 0, just: 0, sinS: 0, ant: 0, min: 0, extra: 0 };
+        const ini = r, filasM = [], tot = { lab: 0, asis: 0, ret: 0, minRet: 0, faltas: 0, just: 0, sinS: 0, ant: 0, min: 0, extra: 0 };
         for (const d of resumen(m, p, idx).dias) {
           const general = (D().periodos || []).find(x => !x.maestros && x.desde <= d.k && d.k <= x.hasta);
           const tipo = d.inhabil ? 'Inhábil' + (general && general.motivo ? ': ' + general.motivo : '') : !d.laborable ? 'Descanso' : (!d.e && d.k === hoy) ? 'Hoy (sin registro aún)' : 'Laborable';
           const just = !!d.j, F = toMin(d.prog), G = toMin(d.progS), H = toMin(d.e), I = toMin(d.s);
           const ss = segEntrada(m.id, d.k), v = calcFila(tipo, F, G, H, I, just, d.k, hoy, c.tolerancia, ss), n = r + 1, a = col => col + n;
+          filasM.push({ n, d, v });
           det.filas[r] = [
             { v: m.num_empleado || '', s: X.centro }, { v: m.nombre, s: X.txt }, { v: xDate(d.k), s: X.fecha }, { v: DIAS[parseKey(d.k).getDay()], s: X.centro }, { v: tipo, s: X.txt },
             { v: xTime(d.prog), s: X.horaE }, { v: xTime(d.progS), s: X.horaE }, { v: xTime(d.e), s: X.horaE }, { v: xTime(d.s), s: X.horaE },
@@ -1131,7 +1180,7 @@
           tot.min += v.K || 0; tot.extra += v.L || 0;
           r++;
         }
-        bloques.push({ m, ini: ini + 1, fin: r, tot });
+        bloques.push({ m, ini: ini + 1, fin: r, tot, filasM });
       }
       const ultDet = Math.max(r, 9);
       det.freeze = { r: 8, c: 2 }; det.filtro = `A8:Q${ultDet}`; det.titulos = 8;
@@ -1139,10 +1188,11 @@
       // --- Resumen ---
       encabezadoXL(res, pt, p, 16, false);
       res.filas[7] = ['No. empleado', 'Maestro', 'Área', 'Puesto', 'Horario', 'Días laborables', 'Asistencias', 'Retardos', 'Minutos de retardo', 'Faltas', 'Justificadas', 'Sin salida', 'Salidas anticipadas', 'Horas trabajadas', 'Tiempo extra', 'Firma de conformidad del trabajador'].map(v => ({ v, s: X.enc }));
-      res.alto[7] = 40; res.cols = [9, 34, 15, 14, 13, 10, 11.5, 9, 10, 8, 11, 9, 11, 11, 10, 30];
+      res.alto[7] = 40; res.cols = [9, 34, 15, 14, 13, 10, 11.5, 9, 10, 10.5, 11, 9, 11, 11, 10, 30];
       const q = qHoja(det.nombre);
       let rr = 8;
-      for (const { m, ini, fin, tot } of bloques) {
+      for (const bq of bloques) {
+        const { m, ini, fin, tot } = bq; bq.resFila = rr + 1;
         const hay = fin >= ini, rg = col => `${q}!${col}${ini}:${col}${fin}`;
         const fm = (f, v, s) => hay ? { f, v, s } : { v, s };
         res.filas[rr] = [{ v: m.num_empleado || '', s: X.centro }, { v: m.nombre, s: X.txt }, { v: m.area || '', s: X.txt }, { v: m.puesto || 'Docente', s: X.txt }, { v: `${m.entrada || ''}-${m.salida || ''}`, s: X.centro },
@@ -1163,7 +1213,7 @@
       } else { res.filas[rr] = [null, { v: 'No hay maestros en esta quincena.', s: X.nota }]; rr += 2; }
       res.filas[rr] = [null, null, null, null, null, null, null, null, null, null, null, { v: 'Firma del patrón o representante:', s: X.neg }, null, null, { v: '_______________________________' }];
       res.freeze = { r: 8, c: 2 }; res.titulos = 8;
-      hojas.push(res, det);
+      hojas.push(res, hojaPorTrabajador(nombreHoja('Por trabajador' + tag), pt, p, bloques, q, qHoja(res.nombre)), det);
     }
     // --- Bitácora (sin correcciones) ---
     const bit = nuevaHoja(nombreHoja('Bitácora')); bit.color = 'FF5D6A7E';
@@ -1180,6 +1230,7 @@
     const T = [['t', 'Cómo usar este archivo'], [],
       ['h', 'Hojas'],
       ['p', '• Resumen: totales de la quincena por maestro. Se calculan solos a partir de la hoja Entradas.'],
+      ['p', '• Por trabajador: una página por trabajador, lista para imprimir y firmar.'],
       ['p', '• Entradas: un renglón por maestro y por día, con las horas que registró el checador.'],
       ['p', '• Bitácora: cambios hechos en el sistema que afectan la quincena (altas, bajas, horarios, vacaciones y permisos).'], [],
       ['h', 'Cómo se calculan las horas'],
@@ -1192,6 +1243,11 @@
       ['p', '2. Cambia solo las celdas amarillas: horas programadas, horas de escaneo (formato 07:30), "Justificado" (Sí) y "Observaciones".'],
       ['p', '3. Las celdas azules y la hoja Resumen se recalculan solas: no escribas sobre ellas.'],
       ['p', '4. Al terminar: Revisar → Proteger hoja, con la misma contraseña.'], [],
+      ['h', 'Para imprimir o entregar a una autoridad'],
+      ['p', '• Resumen: sale en hoja horizontal, a una página de ancho, con la firma del patrón.'],
+      ['p', '• Por trabajador: sale en hoja vertical, una página por trabajador, con sus entradas y salidas, sus totales y espacio para su firma y la del patrón. Es la hoja para entregar a la autoridad.'],
+      ['p', '• Entradas: es la hoja de trabajo del contador (horizontal, con todas las columnas).'],
+      ['p', '• En Excel: Archivo → Imprimir. Elige la hoja que quieres (o selecciona varias pestañas con Ctrl) y "Imprimir hojas activas". También puedes guardar como PDF.'], [],
       ['h', 'Para buscar'],
       ['p', '• Usa las flechas del encabezado para filtrar por maestro, fecha o estado (funcionan sin contraseña).'], [],
       ['n', 'Los cambios hechos en este archivo no modifican el checador: el registro original se conserva en el sistema.']];
