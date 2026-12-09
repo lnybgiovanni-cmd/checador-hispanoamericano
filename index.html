@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta name="app-ver" content="20261209114541">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.webmanifest">
@@ -347,8 +348,11 @@
   async function api(accion, body) {
     let res;
     try {
-      res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(S.token ? { Authorization: 'Bearer ' + S.token } : {}) }, body: JSON.stringify({ accion, ...(body || {}) }) });
-    } catch (e) { throw { message: 'No hay conexión con el servidor. Revisa tu internet.' }; }
+      // tiempo límite: si el celular o la computadora estuvo dormida, una petición colgada ya no bloquea el panel
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 25000);
+      try { res = await fetch(API, { method: 'POST', signal: ctl.signal, cache: 'no-store', headers: { 'Content-Type': 'application/json', ...(S.token ? { Authorization: 'Bearer ' + S.token } : {}) }, body: JSON.stringify({ accion, ...(body || {}) }) }); }
+      finally { clearTimeout(tm); }
+    } catch (e) { throw { message: e && e.name === 'AbortError' ? 'El servidor tardó en responder. Toca Actualizar otra vez.' : 'No hay conexión con el servidor. Revisa tu internet.' }; }
     let j = null; try { j = await res.json(); } catch (e) {}
     if (!j) throw { message: 'Respuesta inesperada del servidor.' };
     if (j.sesion === false && accion !== 'login') { cerrarSesionLocal(j.error); throw { message: j.error, silent: true }; }
@@ -358,8 +362,35 @@
   const ss = { get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} } };
   function guardarVista() { ls.set('chk_vista', JSON.stringify({ t: Date.now(), tab: S.tab, periodo: S.periodo, sel: S.sel, patronFiltro: S.patronFiltro, areaFiltro: S.areaFiltro, dia: S.dia })); }
   function cerrarSesionLocal(msg) { ss.set('chk_cache', null); ls.set('chk_vista', null); S.token = null; S.yo = null; S.data = null; ls.set('chk_token', null); ls.set('chk_yo', null); S.loginErr = msg || null; render(); }
-  async function cargar(silencioso) {
-    if (S.loading || !S.token) return;
+  // ---------- versión del panel y actualización completa ----------
+  const APP_VER = "20261209114541";
+  async function versionPublicada() {
+    try { const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }); const t = await r.text(); const m = t.match(/name="app-ver" content="([^"]+)"/); return m ? m[1] : null; } catch (e) { return null; }
+  }
+  async function hayVersionNueva() { const v = await versionPublicada(); return !!(v && APP_VER.indexOf('__') !== 0 && v !== APP_VER); }
+  async function actualizarTodo() {
+    S.err = null; S.actualizando = true; render();
+    if (await hayVersionNueva()) { guardarVista(); toast('Cargando la versión nueva del panel…'); setTimeout(() => location.reload(), 400); return; }
+    if (S.tab === 'historial') S.hist = null;
+    if (S.tab === 'cuenta') { S.usuarios = null; S.sistema = null; }
+    await cargar(false, true);
+    S.actualizando = false;
+    if (!S.err) toast('Actualizado a las ' + new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }));
+    else render();
+  }
+  // al volver a la aplicación (después de cerrarla, minimizarla o dormir la computadora): trae datos nuevos y revisa si hay versión nueva
+  let ocultoDesde = 0;
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) { ocultoDesde = Date.now(); return; }
+    if (!S.token || Date.now() - ocultoDesde < 30000) return;
+    if (await hayVersionNueva()) { S.nuevaVersion = true; render(); }
+    cargar(true, true);
+  });
+  setInterval(async () => { if (S.token && !document.hidden && !S.nuevaVersion && await hayVersionNueva()) { S.nuevaVersion = true; render(); } }, 10 * 60000);
+  async function cargar(silencioso, forzar) {
+    if (!S.token) return;
+    if (S.loading && !(forzar && Date.now() - (S.loadingDesde || 0) > 3000)) return;
+    S.loadingDesde = Date.now();
     S.loading = true; if (!silencioso) scheduleRender();
     const r = periodRange(S.periodo);
     const id = r.ini + '|' + r.fin;
@@ -623,7 +654,7 @@
   function render() {
     S.pendingRender = false;
     if (S.token) guardarVista();
-    let html = hero() + ayudaInstalar();
+    let html = hero() + ayudaInstalar() + (S.nuevaVersion ? `<div class="card note" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Hay una versión nueva del panel.</b> <button class="btn sm primary" data-act="nuevaVersion">Actualizar ahora</button></div>` : '');
     if (!S.token) html += viewLogin();
     else if (!S.data) {
       html += `<div class="card loading">${S.err ? `<div class="warnbox" style="text-align:left">${esc(S.err)}</div><p><button class="btn" data-act="reload">Reintentar</button></p>` : 'Cargando información…'}</div>`;
@@ -643,7 +674,7 @@
   function hero() {
     return `<div class="hero"><div class="brandmark"><div class="logoimg" role="img" aria-label="Logo Colegio Hispanoamericano"></div><div><span class="kicker">CHECADOR</span><h1>Colegio Hispanoamericano</h1><div class="sub">Panel del contador · Registro electrónico de jornada</div></div></div>
       ${!instalada() ? `<button class="btn sm" data-act="instalar" style="position:relative;z-index:1" title="Abre el checador desde un ícono, sin buscar el enlace">⬇ Instalar en esta computadora</button>` : ''}
-      ${S.token ? `<div class="row" style="position:relative;z-index:1"><span class="small" style="opacity:.85">${esc((S.yo && (S.yo.nombre || S.yo.email)) || '')}${esAdmin() ? ' · Administrador' : ''}</span>${S.data ? `<button class="btn sm" data-act="tour" title="Recorrido paso a paso por el panel">❔ Tutorial</button><button class="btn sm" data-act="reload" ${S.loading ? 'disabled' : ''}>${S.loading ? 'Actualizando…' : 'Actualizar'}</button>` : ''}<button class="btn sm" data-act="logout">Salir</button></div>` : ''}</div>`;
+      ${S.token ? `<div class="row" style="position:relative;z-index:1"><span class="small" style="opacity:.85">${esc((S.yo && (S.yo.nombre || S.yo.email)) || '')}${esAdmin() ? ' · Administrador' : ''}</span>${S.data ? `<button class="btn sm" data-act="tour" title="Recorrido paso a paso por el panel">❔ Tutorial</button><button class="btn sm" data-act="reload" ${S.actualizando ? 'disabled' : ''}>${S.actualizando ? 'Actualizando…' : '⟳ Actualizar'}</button>` : ''}<button class="btn sm" data-act="logout">Salir</button></div>` : ''}</div>`;
   }
 
   function cardPendientes() {
@@ -1545,7 +1576,8 @@
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const { act, id, k } = b.dataset;
     switch (act) {
-      case 'reload': await cargar(); break;
+      case 'reload': await actualizarTodo(); break;
+      case 'nuevaVersion': guardarVista(); location.reload(); break;
       case 'histMas': await cargarHist(true); break;
       case 'ejemplo': S.indicacion = k; S.prev = null; render(); break;
       case 'cancelPrev': S.prev = null; render(); break;
