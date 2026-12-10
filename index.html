@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-ver" content="20261209152108">
+<meta name="app-ver" content="20261210150341">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.webmanifest">
@@ -363,7 +363,7 @@
   function guardarVista() { ls.set('chk_vista', JSON.stringify({ t: Date.now(), tab: S.tab, periodo: S.periodo, sel: S.sel, patronFiltro: S.patronFiltro, areaFiltro: S.areaFiltro, dia: S.dia })); }
   function cerrarSesionLocal(msg) { ss.set('chk_cache', null); ls.set('chk_vista', null); S.token = null; S.yo = null; S.data = null; ls.set('chk_token', null); ls.set('chk_yo', null); S.loginErr = msg || null; render(); }
   // ---------- versión del panel y actualización completa ----------
-  const APP_VER = "20261209152108";
+  const APP_VER = "20261210150341";
   async function versionPublicada() {
     try { const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }); const t = await r.text(); const m = t.match(/name="app-ver" content="([^"]+)"/); return m ? m[1] : null; } catch (e) { return null; }
   }
@@ -1261,7 +1261,7 @@
       <div class="qrbox"><canvas id="qrCanvas" width="260" height="260"></canvas>
         <div class="grow" style="min-width:240px">
           <p style="margin-top:0">Imprime el cartel (tamaño carta) y colócalo en la entrada de cada instalación. Ya trae las instrucciones para el trabajador. Es el mismo QR para todas las áreas.</p>
-          <div class="row" style="gap:8px"><button class="btn primary" data-act="qrpng">⬇ Descargar cartel con QR e instrucciones</button><button class="btn" data-act="copiarPasos">📋 Copiar instrucciones para WhatsApp</button></div>
+          <div class="row" style="gap:8px"><button class="btn primary" data-act="qrpng">⬇ Descargar cartel con QR e instrucciones</button><button class="btn" data-act="qrSolo" title="Solo el código, sin texto, para imprimirlo chico y discreto">▦ Descargar solo el QR</button><button class="btn" data-act="copiarPasos">📋 Copiar instrucciones para WhatsApp</button></div>
           <div class="muted small" style="margin-top:8px;word-break:break-all">Enlace: ${esc(QR_URL)}</div></div></div>
         <h3 style="margin:18px 0 8px">Qué debe hacer el trabajador, paso a paso</h3>
         <div class="row" style="align-items:stretch;gap:14px">
@@ -1782,6 +1782,14 @@
       case 'copycsv': try { await navigator.clipboard.writeText(S.csvText || ''); toast('Copiado'); } catch (_) { toast('Selecciona el texto y cópialo manualmente'); } break;
       case 'closecsv': S.csvText = null; render(); break;
       case 'qrpng': await descargarCartel(); break;
+      case 'qrSolo': {
+        const n = 1200, cv = document.createElement('canvas'); cv.width = n; cv.height = n;
+        const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, n, n);
+        const q = document.createElement('canvas'); q.width = n - 80; q.height = n - 80; drawQR(q, QR_URL, n - 80, 0); g.drawImage(q, 40, 40);
+        const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+        try { await saveFile(blob, 'QR-checador.png'); } catch (e) { toast('No se pudo descargar aquí.'); }
+        break;
+      }
       case 'copiarPasos': try { await navigator.clipboard.writeText(textoWhats()); toast('Instrucciones copiadas: pégalas en WhatsApp'); } catch (e) { prompt('Copia este texto:', textoWhats()); } break;
       case 'asignar': {
         const mid = S.asignar[id]; if (!mid) { toast('Elige a qué maestro pertenece el celular'); break; }
