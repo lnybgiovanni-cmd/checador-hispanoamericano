@@ -44,6 +44,26 @@
   .pasos-act li{margin:4px 0}.pasos-act b{color:var(--ink)}
   .frase{margin:16px 0 4px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,#fff8e1,#fdf0e1);border:1px solid #f3d9a6;color:#5a3d00;font-size:16px;line-height:1.5;font-style:italic;text-align:left}
   .frase b{display:block;font-style:normal;font-size:12px;letter-spacing:.06em;color:#b35c00;margin-bottom:4px}
+  /* pantalla de registro exitoso con la frase como protagonista */
+  .exito{padding:0;overflow:hidden;text-align:left}
+  .exito .barra{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .exito .mini{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:800}
+  .exito.ok .mini{background:var(--ok-s);color:var(--ok)} .exito.warn .mini{background:var(--warn-s);color:var(--warn)}
+  .exito .tt{font-weight:800;letter-spacing:.04em;font-size:14px}
+  .exito.ok .tt{color:var(--ok)} .exito.warn .tt{color:var(--warn)}
+  .exito .hora{margin-left:auto;font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .exito .quien{padding:12px 16px 0;font-size:15px;color:var(--muted)} .exito .quien b{color:var(--ink);font-size:17px}
+  .msg{margin:14px 14px 6px;padding:26px 22px 22px;border-radius:18px;position:relative;color:#fff;animation:sube .6s ease-out both}
+  .msg.dia{background:linear-gradient(140deg,#14284b 0%,#1e3a6b 60%,#2a4d85 100%)}
+  .msg.noche{background:linear-gradient(140deg,#2a1f4b 0%,#3b2a6b 60%,#4b3a85 100%)}
+  .msg .et{font-size:12px;font-weight:800;letter-spacing:.12em;opacity:.85;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+  .msg .tx{font-size:22px;line-height:1.42;font-weight:600;letter-spacing:-.005em}
+  .msg:before{content:"\201C";position:absolute;right:16px;top:-6px;font-size:110px;line-height:1;opacity:.12;font-family:Georgia,serif}
+  .msg .fin{margin-top:14px;font-size:13px;opacity:.75}
+  .exito .det{padding:8px 16px 16px;display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-size:13px;background:var(--bg);border-radius:999px;padding:6px 11px;color:#3d4a5e}
+  .chip.okc{background:var(--ok-s);color:var(--ok);font-weight:700} .chip.warnc{background:var(--warn-s);color:var(--warn);font-weight:700}
+  @keyframes sube{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
@@ -612,8 +632,7 @@
       if (Math.random() < 0.25) { pool = FRASES.Docente[tipo]; clave = `chk_frase_Docente_${tipo}`; } else pool = FRASES[info.area][tipo];
     }
     if (!pool) return '';
-    const f = fraseSinRepetir(pool, clave);
-    return `<div class="frase"><b>${tipo === 'e' ? '✨ PARA EMPEZAR EL DÍA' : '🌙 AL CERRAR LA JORNADA'}</b>${esc(f)}</div>`;
+    return fraseSinRepetir(pool, clave);
   }
 
   // ---------- pantallas ----------
@@ -774,11 +793,28 @@
       default: return { t: 'bad', i: '×', titulo: 'NO SE PUDO REGISTRAR', f, lineas: [esc(j.error || 'Hubo un problema de conexión.'), 'Revisa tu internet e intenta de nuevo.'], retry: true };
     }
   }
+  function pintarExito(j, v, frase) {
+    const r = j.r, entrada = r.estado === 'entrada';
+    const chips = [];
+    if (entrada) { chips.push(r.retardo > 0 ? `<span class="chip warnc">Retardo de ${r.retardo} min</span>` : '<span class="chip okc">A tiempo</span>'); if (r.prog_e) chips.push(`<span class="chip">Horario ${esc(r.prog_e)}–${esc(r.prog_s || '')}</span>`); }
+    else { chips.push(`<span class="chip">Entrada ${esc(r.entrada)}</span>`, `<span class="chip okc">${esc(dur(r.minutos))}</span>`); }
+    if (r.lugar && r.distancia != null) chips.push(`<span class="chip">📍 ${esc(r.lugar)} · ${dist(r.distancia)}</span>`);
+    if (r.verificado === true) chips.push(`<span class="chip">🔒 Verificado con ${esIOS ? 'Face ID' : 'huella'}</span>`);
+    app.innerHTML = `<div class="card exito ${v.t}">
+      <div class="barra"><div class="mini">${v.i}</div><div><div class="tt">${esc(v.titulo)}</div><div class="fecha" style="margin:0;font-size:13px">${esc(v.f || '')}</div></div><div class="hora">${esc(r.hora)}</div></div>
+      <div class="quien">${entrada ? 'Buenos días' : 'Hasta mañana'}, <b>${esc((r.nombre || '').split(' ')[0])}</b></div>
+      <div class="msg ${entrada ? 'dia' : 'noche'}"><div class="et">${entrada ? '✨ PARA EMPEZAR EL DÍA' : '🌙 AL CERRAR LA JORNADA'}</div><div class="tx">${esc(frase)}</div>
+        <div class="fin">${entrada ? 'Al salir, vuelve a escanear el QR.' : '¡Gracias por tu trabajo de hoy!'}</div></div>
+      <div class="det">${chips.join('')}</div></div>`;
+    window.scrollTo(0, 0);
+  }
   function pintarResultado(j) {
     const v = vista(j);
+    const est = j.r && j.r.estado;
+    if (est === 'entrada' || est === 'salida' || est === 'salida_act') { const fr = fraseCoord(est); if (fr) { pintarExito(j, v, fr); return; } }
     tarjeta(v.t, v.i, v.titulo, `${v.f ? `<div class="fecha">${esc(v.f)}</div>` : ''}
       ${v.nombre ? `<div class="nombre">${esc(v.nombre)}</div>` : ''}${v.grande ? `<div class="grande">${esc(v.grande)}</div>` : ''}
-      ${v.lineas.filter(Boolean).map(l => `<div class="linea">${l}</div>`).join('')}${v.extra || ''}${fraseCoord(j.r && j.r.estado)}
+      ${v.lineas.filter(Boolean).map(l => `<div class="linea">${l}</div>`).join('')}${v.extra || ''}
       ${j.r && j.r.verificado === true ? `<div class="linea" style="font-weight:700;font-size:14px;margin-top:12px">🔒 Verificado con ${NOMBRE_BIO}</div>` : ''}
       ${v.ayuda ? ayudaPermiso() : ''}
       ${v.retry ? '<button class="btn" id="btnOtra">Intentar de nuevo</button>' : ''}
