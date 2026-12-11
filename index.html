@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-ver" content="20261211104646">
+<meta name="app-ver" content="20261211105129">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.webmanifest">
@@ -363,7 +363,7 @@
   function guardarVista() { ls.set('chk_vista', JSON.stringify({ t: Date.now(), tab: S.tab, periodo: S.periodo, sel: S.sel, patronFiltro: S.patronFiltro, areaFiltro: S.areaFiltro, dia: S.dia })); }
   function cerrarSesionLocal(msg) { ss.set('chk_cache', null); ls.set('chk_vista', null); S.token = null; S.yo = null; S.data = null; ls.set('chk_token', null); ls.set('chk_yo', null); S.loginErr = msg || null; render(); }
   // ---------- versión del panel y actualización completa ----------
-  const APP_VER = "20261211104646";
+  const APP_VER = "20261211105129";
   async function versionPublicada() {
     try { const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }); const t = await r.text(); const m = t.match(/name="app-ver" content="([^"]+)"/); return m ? m[1] : null; } catch (e) { return null; }
   }
@@ -425,6 +425,13 @@
     if (H == null) return null;
     return (laborable && F != null && F - H > MARGEN_ANTES) ? F - 1 + segEntrada(mid, k) / 60 : H;
   }
+  const UMBRAL_EXTRA = 15; // minutos después de su salida a partir de los cuales se pide autorizar
+  const aHora = x => `${pad(Math.floor(x / 60))}:${pad(Math.round(x) % 60)}`;
+  const extraDe = (mid, k) => (D().extras || []).find(x => x.maestro_id === mid && x.fecha === k) || null;
+  const salidaTxt = i => i.sCons ? `<b>${esc(i.sCons)}</b><div class="muted small">checó ${esc(i.s)}</div>` : `<b>${esc(i.s || '—')}</b>`;
+  const pillExtra = (i, mid) => i.extraPend ? ` <span class="pill p-warn" title="Checó ${i.excedente} min después de su salida">Extra por autorizar · ${hm(i.excedente)}</span>`
+    : i.extraAut ? ` <span class="pill p-info" title="${esc(i.extraAut.motivo || '')}">Extra autorizado · ${hm(Math.min(i.excedente, i.extraAut.minutos ?? i.excedente))}</span>`
+    : i.extraNo ? ` <span class="pill p-mute">Extra no autorizado</span>` : '';
   function dayInfo(m, k, rec, aj, today) {
     const c = cfg();
     const wd = parseKey(k).getDay();
@@ -463,7 +470,15 @@
     if (s) {
       const eCalc = entradaQueCuenta(m.id, k, laborable, toMin(prog), toMin(e)); // si llegó más de 5 min antes, cuenta desde 1 min antes de su entrada
       const desde = (laborable && prog) ? Math.max(eCalc, toMin(prog)) : eCalc; // lo que llegue antes de su hora de entrada no cuenta
-      const hasta = (laborable && progS) ? Math.min(toMin(s), toMin(progS)) : toMin(s); // después de su hora de salida no cuenta (puede ser que olvidó checar)
+      // después de su hora de salida no cuenta, salvo el tiempo extra que el contador autorice
+      let hasta = toMin(s);
+      if (laborable && progS && toMin(s) > toMin(progS)) {
+        const exced = toMin(s) - toMin(progS), ex = extraDe(m.id, k);
+        info.excedente = exced;
+        if (ex && ex.autorizado) { hasta = toMin(progS) + Math.min(exced, ex.minutos == null ? exced : ex.minutos); info.extraAut = ex; }
+        else { hasta = toMin(progS); if (ex) info.extraNo = ex; else if (exced >= UMBRAL_EXTRA) info.extraPend = true; }
+        info.sCons = aHora(hasta);
+      }
       info.trabajado = Math.max(0, Math.floor(hasta - desde + 1e-6));
       if (progS && toMin(s) < toMin(progS)) info.anticipada = true;
       const jornada = (prog && progS) ? toMin(progS) - toMin(prog) : null;
@@ -548,6 +563,7 @@
     { t: 'Cambiar el área de alguien', kw: 'area cambiar babymicky preescolar primaria secundaria intendencia coordinadores administrativos', txt: 'En Maestros y celulares, en la columna Área, elige la nueva área.', tab: 'maestros', sel: 'select[data-field=area]' },
     { t: 'Dar de baja a un trabajador', kw: 'baja despedir renuncia quitar trabajador', txt: 'En Maestros y celulares toca “Baja” en su renglón y elige la fecha. Sus registros se conservan.', tab: 'maestros', sel: '[data-act=baja]' },
     { t: 'Cambió de celular', kw: 'cambio celular nuevo telefono perdio robo otro celular', txt: 'Cuando escanee con el celular nuevo le saldrá un código: asígnalo en “Celulares por registrar” y quita el celular anterior con la ×.', tab: 'maestros' },
+    { t: 'Autorizar tiempo extra', kw: 'tiempo extra autorizar horas extras salida tarde checo tarde olvido checar salida pendiente', txt: 'Si alguien checa su salida 15 min o más después de su horario, aparece en “Tiempo extra por autorizar” (Reporte). Si no lo autorizas, su salida se toma a su hora de salida en todos los reportes y en el Excel.', tab: 'reporte' },
     { t: 'Celular sin Face ID ni huella', kw: 'no tiene face id huella biometrico autorizar sin celular viejo excepcion permiso', txt: 'Si el celular no tiene Face ID ni huella, al checar hace una prueba automática y te aparece en “Celulares sin Face ID / huella”. Ahí lo autorizas; también puedes quitar la autorización desde su celular en la lista (🔓).', tab: 'maestros' },
     { t: 'Restablecer Face ID o huella', kw: 'face id huella biometrico restablecer no reconoce', txt: 'En Maestros y celulares toca el candado 🔒 junto a su celular. En su siguiente checada lo registra otra vez.', tab: 'maestros' },
     { t: 'Ubicación de checado (GPS)', kw: 'gps ubicacion metros radio distancia lugar secundaria instalacion', txt: 'En Código QR y patrones → “Ubicación de checado”. Párate en el lugar con el panel abierto en tu celular y toca “Usar mi ubicación actual”, luego Guardar.', tab: 'config', sel: '#fSedes' },
@@ -585,6 +601,7 @@
     { k: 'sin_salida', l: 'Sin registro de salida', ic: '🚪', re: /(sin salida|no checo (su )?salida|no checaron (su )?salida|no registro (su )?salida|no registraron (su )?salida|olvid\w* (checar|registrar)? ?(la |su )?salida|sin checar salida)/ },
     { k: 'anticipadas', l: 'Salidas anticipadas', ic: '🏃', re: /(salida anticipada|salidas anticipadas|salio temprano|salieron temprano|se fue temprano|se fueron temprano|salio antes|salieron antes)/ },
     { k: 'retardos', l: 'Retardos', ic: '🐢', re: /(retardo|tarde|impuntual)/ },
+    { k: 'por_autorizar', l: 'Tiempo extra por autorizar', ic: '⏳', re: /(por autorizar|autorizar (el )?(tiempo )?extra|extra pendiente|extras pendientes|pendientes? de autorizar)/ },
     { k: 'extra', l: 'Horas extra', ic: '⏱', re: /(hora extra|horas extras?|tiempo extra|extras\b)/ },
     { k: 'justificadas', l: 'Justificadas y permisos', ic: '📝', re: /(justificad|permiso|incapacidad)/ },
     { k: 'faltas', l: 'Faltas', ic: '❌', re: /(falta|falto|faltaron|ausencia|inasistencia|no vino|no vinieron|no asistio|no asistieron)/ },
@@ -641,7 +658,8 @@
         case 'retardos': ok = d.retardo > 0 && !d.j; det = `${d.retardo} min · entró ${d.e} (entrada ${d.prog})`; break;
         case 'sin_salida': ok = d.sinSalida; det = `Entró ${d.e}, no registró salida`; break;
         case 'anticipadas': ok = d.anticipada; det = `Salió ${d.s} (salida ${d.progS})`; break;
-        case 'extra': ok = d.extra > 0; det = `${hm(d.extra)} h extra · ${d.e}–${d.s}`; break;
+        case 'extra': ok = d.extra > 0; det = `${hm(d.extra)} h extra · ${d.e}–${d.sCons || d.s}`; break;
+        case 'por_autorizar': ok = d.extraPend; det = `Salida ${d.progS}, checó ${d.s} (${hm(d.excedente)} h después)`; break;
         case 'justificadas': ok = d.justificada; det = d.estado + (d.nota ? ' · ' + d.nota : ''); break;
         case 'asistencias': ok = d.asistencia; det = `${d.e}–${d.s || '…'}${d.retardo && !d.j ? ' · retardo ' + d.retardo + ' min' : ''}`; break;
         case 'horas': ok = d.trabajado > 0; det = `${hm(d.trabajado)} h · ${d.e}–${d.s}`; break;
@@ -873,6 +891,22 @@
         <td style="white-space:nowrap"><button class="btn sm primary" data-act="bioExento" data-id="${esc(d.id)}" data-k="1" ${S.busy ? 'disabled' : ''}>Autorizar sin Face ID</button></td></tr>`; }).join('')}
       </tbody></table></div></div>`;
   }
+  function extrasPend() {
+    const p = S.periodo, idx = indices(), out = [];
+    if (S.dataFor !== pid(p)) return out;
+    for (const m of maestrosDePeriodo(p)) for (const d of resumen(m, p, idx).dias) if (d.extraPend) out.push({ m, d });
+    return out;
+  }
+  function cardExtras() {
+    const ps = extrasPend(); if (!ps.length) return '';
+    return `<div class="card" style="border-color:var(--warn)"><h2>Tiempo extra por autorizar (${ps.length})</h2>
+      <p class="muted small" style="margin-top:-6px">Estas personas checaron su salida ${UMBRAL_EXTRA} minutos o más después de su horario. <b>Si no lo autorizas, en todos los reportes y en el Excel su salida se toma a su hora de salida</b> y no se le cuenta tiempo extra (puede ser que olvidó checar). La hora real que checó siempre queda guardada.</p>
+      <div class="tw"><table><thead><tr><th>Trabajador</th><th>Día</th><th>Su salida</th><th>Checó</th><th>Tiempo después</th><th>Autorizar (min)</th><th></th></tr></thead><tbody>
+      ${ps.map(({ m, d }) => `<tr><td><b>${esc(m.nombre)}</b><div class="small muted">${esc(m.area || '')}</div></td><td>${fmtDay(d.k)}</td><td>${esc(d.progS)}</td><td><b>${esc(d.s)}</b></td><td>${hm(d.excedente)} h</td>
+        <td><input type="number" min="1" max="${d.excedente}" value="${d.excedente}" id="exm_${esc(m.id)}_${d.k}" style="width:80px"></td>
+        <td style="white-space:nowrap"><button class="btn sm primary" data-act="extraSi" data-id="${esc(m.id)}" data-k="${d.k}" ${S.busy ? 'disabled' : ''}>Autorizar</button> <button class="btn sm" data-act="extraNo" data-id="${esc(m.id)}" data-k="${d.k}" ${S.busy ? 'disabled' : ''}>No autorizar</button></td></tr>`).join('')}
+      </tbody></table></div></div>`;
+  }
   async function altaCelular(dispId, datos) {
     if (S.busy) return false;
     S.busy = true; scheduleRender();
@@ -1068,8 +1102,8 @@
         <span class="muted small">${rs.total ? `${rs.asist} de ${rs.total} asistieron${rs.ret ? ` · ${rs.ret} con retardo` : ''}${rs.faltas ? ` · ${rs.faltas} faltas` : ''}${rs.sinReg ? ` · ${rs.sinReg} sin registro aún` : ''}` : (rs.inhabil || 'Día sin jornada')}</span></div>
       <div class="tw" style="margin-top:10px"><table><thead><tr><th>Maestro</th><th>Horario</th><th>Entrada</th><th>Salida</th><th>Estado</th><th class="num">Horas</th><th></th></tr></thead><tbody>
       ${filas.map(({ m, i }) => `<tr><td><button class="btn link" style="padding:0;font-weight:700;text-align:left" data-act="ver" data-id="${esc(m.id)}">${esc(m.nombre)}</button></td>
-        <td class="small">${esc(i.prog || '—')}–${esc(i.progS || '—')}</td><td><b>${esc(i.e || '—')}</b></td><td><b>${esc(i.s || '—')}</b></td>
-        <td><span class="pill ${i.cls}">${esc(i.estado)}</span>${i.sinSalida ? ' <span class="pill p-warn">Sin salida</span>' : ''}${i.anticipada ? ' <span class="pill p-warn">Salida anticipada</span>' : ''}${i.ajustado ? ` <span class="pill p-mute" title="${esc(i.nota)}">Corregido${i.ajPor ? ' por ' + esc(i.ajPor) : ''}</span>` : ''}</td>
+        <td class="small">${esc(i.prog || '—')}–${esc(i.progS || '—')}</td><td><b>${esc(i.e || '—')}</b></td><td>${salidaTxt(i)}</td>
+        <td><span class="pill ${i.cls}">${esc(i.estado)}</span>${i.sinSalida ? ' <span class="pill p-warn">Sin salida</span>' : ''}${i.anticipada ? ' <span class="pill p-warn">Salida anticipada</span>' : ''}${pillExtra(i)}${i.ajustado ? ` <span class="pill p-mute" title="${esc(i.nota)}">Corregido${i.ajPor ? ' por ' + esc(i.ajPor) : ''}</span>` : ''}</td>
         <td class="num">${i.trabajado != null ? hm(i.trabajado) : ''}</td>
         <td><button class="btn sm" data-act="corregirDia" data-id="${esc(m.id)}" data-k="${k}">Corregir</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Ningún maestro tenía jornada este día.</td></tr>'}
       </tbody></table></div></div>`;
@@ -1081,7 +1115,7 @@
       let cls = 'p-mute', txt = '';
       if (k > hoy) txt = '';
       else if (i.fuera) txt = '';
-      else if (i.asistencia) { cls = i.cls; txt = `${i.e}${i.s ? '–' + i.s : ''}`; }
+      else if (i.asistencia) { cls = i.cls; txt = `${i.e}${i.s ? '–' + (i.sCons || i.s) : ''}`; }
       else if (i.falta) { cls = 'p-bad'; txt = 'Falta'; }
       else if (i.justificada) { cls = 'p-info'; txt = 'Justif.'; }
       else if (i.inhabil) { cls = 'p-info'; txt = 'Inhábil'; }
@@ -1140,7 +1174,7 @@
         <td class="num">${r.t.faltas ? `<span class="pill p-bad">${r.t.faltas}</span>` : 0}</td><td class="num hide-sm">${r.t.justificadas}</td>
         <td class="num hide-sm">${r.t.sinSalida}</td><td class="num">${hm(r.t.minutos) || '0:00'}</td><td class="num hide-sm">${hm(r.t.extra) || '0:00'}</td></tr>`).join('')}</tbody></table></div>
       <p class="muted small" style="margin-bottom:0">Horas tomadas del servidor (hora de Durango). Tolerancia de entrada: ${cfg().tolerancia} min. Las faltas de hoy se cuentan cuando termina el día.</p></div>`;
-    return cardPendientes() + cardSinBio() + (cargandoOtra ? '' : cardFoco()) + nav + stats + hoyCard + table;
+    return cardPendientes() + cardSinBio() + (cargandoOtra ? '' : cardExtras() + cardFoco()) + nav + stats + hoyCard + table;
   }
 
   function viewDetalle(mid, idx) {
@@ -1150,8 +1184,8 @@
     const ed = S.editDay;
     const rowsHtml = dias.map(d => {
       const corr = d.ajustado && (d.e !== d.eOrig || d.s !== d.sOrig) ? `<div class="muted small">Registrado: ${esc(d.eOrig || '—')}–${esc(d.sOrig || '—')}</div>` : '';
-      const main = `<tr><td>${fmtDay(d.k)}</td><td>${esc(d.prog || '—')}–${esc(d.progS || '—')}</td><td><b>${esc(d.e || '—')}</b></td><td><b>${esc(d.s || '—')}</b>${corr}</td>
-        <td><span class="pill ${d.cls}">${esc(d.estado)}</span>${d.sinSalida ? ' <span class="pill p-warn">Sin salida</span>' : ''}${d.anticipada ? ' <span class="pill p-warn">Salida anticipada</span>' : ''}${d.ajustado ? ` <span class="pill p-mute" title="${esc(d.nota)}">Corregido${d.ajPor ? ' por ' + esc(d.ajPor) : ''}</span>` : ''}</td>
+      const main = `<tr><td>${fmtDay(d.k)}</td><td>${esc(d.prog || '—')}–${esc(d.progS || '—')}</td><td><b>${esc(d.e || '—')}</b></td><td>${salidaTxt(d)}${corr}</td>
+        <td><span class="pill ${d.cls}">${esc(d.estado)}</span>${d.sinSalida ? ' <span class="pill p-warn">Sin salida</span>' : ''}${d.anticipada ? ' <span class="pill p-warn">Salida anticipada</span>' : ''}${pillExtra(d)}${d.extraPend ? ` <button class="btn sm" data-act="extraSi" data-id="${esc(mid)}" data-k="${d.k}">Autorizar</button><button class="btn sm link" data-act="extraNo" data-id="${esc(mid)}" data-k="${d.k}">No autorizar</button>` : (d.extraAut || d.extraNo) ? ` <button class="btn sm link" data-act="extraQuitar" data-id="${esc(mid)}" data-k="${d.k}" title="Regresar a pendiente">Cambiar</button>` : ''}${d.ajustado ? ` <span class="pill p-mute" title="${esc(d.nota)}">Corregido${d.ajPor ? ' por ' + esc(d.ajPor) : ''}</span>` : ''}</td>
         <td class="num">${d.trabajado != null ? hm(d.trabajado) : ''}</td><td class="num">${d.extra ? hm(d.extra) : ''}</td>
         <td><button class="btn sm" data-act="edit" data-k="${d.k}">${ed === d.k ? 'Editando' : 'Corregir'}</button></td></tr>`;
       if (ed !== d.k) return main;
@@ -1501,11 +1535,11 @@
     ]);
   }
   // mismo cálculo que las fórmulas del Excel (en minutos), para que el archivo se vea completo aunque no se recalcule
-  function calcFila(tipo, F, G, H, I, just, k, hoy, tol, ss) {
+  function calcFila(tipo, F, G, H, I, just, k, hoy, tol, ss, aut) {
     const lab = tipo === 'Laborable';
     const J = H == null ? null : (lab && F != null && F - H > MARGEN_ANTES ? F - 1 + ss / 60 : H);
     const desde = J == null ? null : (lab && F != null ? Math.max(J, F) : J);   // antes de su hora de entrada no cuenta
-    const hasta = I == null ? null : (lab && G != null ? Math.min(I, G) : I);   // después de su hora de salida no cuenta
+    const hasta = I == null ? null : (lab && G != null ? Math.min(I, G + (aut || 0)) : I);   // después de su salida solo cuenta el extra autorizado
     const K = (J == null || I == null) ? null : Math.max(0, Math.floor(hasta - desde + 1e-6));
     const L = K == null ? null : (!lab ? K : (F == null || G == null) ? 0 : Math.max(0, K - (G - F)));
     const dif = (lab && H != null && F != null) ? H - F : 0;
@@ -1514,7 +1548,7 @@
     if (!lab) O = tipo + (H != null ? ' · asistió' : '');
     else if (H == null) O = just ? 'Justificada' : 'Falta';
     else O = (M > 0 ? (just ? 'Retardo justificado' : `Retardo ${M} min`) : 'A tiempo') + (I == null && k < hoy ? ' / sin salida' : '') + (I != null && G != null && I < G ? ' / salida anticipada' : '');
-    return { J, K, L, M, O };
+    return { J, K, L, M, O, S: hasta };
   }
   function encabezadoXL(h, pt, p, ncol, conTol) {
     const c = cfg(), U = colL(ncol - 1), hoy = D().hoy, ahora = D().ahora || '';
@@ -1532,43 +1566,43 @@
   // Hoja para imprimir y entregar a la autoridad: una página vertical por trabajador, con su resumen y firmas
   function hojaPorTrabajador(nombre, pt, p, bloques, q, qr) {
     const c = cfg(), h = nuevaHoja(nombre);
-    h.orient = 'portrait'; h.color = 'FF1C7C4A'; h.cols = [13, 6, 11, 11, 11, 11, 10, 9, 34];
+    h.orient = 'portrait'; h.color = 'FF1C7C4A'; h.cols = [12, 6, 10, 10, 10.5, 10, 10, 9, 8, 30];
     const diasTxt = ds => { const o = [1, 2, 3, 4, 5, 6, 0].filter(x => (ds || [1, 2, 3, 4, 5]).includes(x)); return o.join() === '1,2,3,4,5' ? 'Lunes a viernes' : o.map(x => DIAS[x]).join(', '); };
     let R = 0;
     const fila = (cells, alto) => { h.filas[R] = cells; if (alto) h.alto[R] = alto; return R++; };
     const unir = (a, b) => h.merges.push(`${a}${R + 1}:${b}${R + 1}`);
     if (!bloques.length) { fila([{ v: 'No hay trabajadores en este periodo.', s: X.nota }]); return h; }
     for (const { m, tot, filasM, resFila } of bloques) {
-      unir('A', 'I'); fila([{ v: c.escuela.toUpperCase(), s: X.titulo }], 22);
-      unir('A', 'I'); fila([{ v: `Registro de jornada laboral (entradas y salidas) · ${periodTitulo(p)}`, s: X.neg }]);
-      unir('A', 'I'); fila([{ v: `Patrón: ${pt.razon_social || nombrePatron(pt)}${pt.rfc ? ' · RFC: ' + pt.rfc : ''}${pt.registro_patronal ? ' · Registro patronal IMSS: ' + pt.registro_patronal : ''}` }]);
-      if (pt.domicilio) { unir('A', 'I'); fila([{ v: `Domicilio del centro de trabajo: ${pt.domicilio}` }]); }
+      unir('A', 'J'); fila([{ v: c.escuela.toUpperCase(), s: X.titulo }], 22);
+      unir('A', 'J'); fila([{ v: `Registro de jornada laboral (entradas y salidas) · ${periodTitulo(p)}`, s: X.neg }]);
+      unir('A', 'J'); fila([{ v: `Patrón: ${pt.razon_social || nombrePatron(pt)}${pt.rfc ? ' · RFC: ' + pt.rfc : ''}${pt.registro_patronal ? ' · Registro patronal IMSS: ' + pt.registro_patronal : ''}` }]);
+      if (pt.domicilio) { unir('A', 'J'); fila([{ v: `Domicilio del centro de trabajo: ${pt.domicilio}` }]); }
       R++;
-      unir('B', 'F'); unir('H', 'I'); fila([{ v: 'Trabajador:', s: X.neg }, { v: m.nombre, s: X.neg }, null, null, null, null, { v: 'Área:', s: X.neg }, { v: m.area || '—' }]);
-      unir('B', 'C'); unir('E', 'F'); unir('H', 'I'); fila([{ v: 'No. empleado:', s: X.neg }, { v: m.num_empleado || '—' }, null, { v: 'Puesto:', s: X.neg }, { v: m.puesto || 'Docente' }, null, { v: 'Horario:', s: X.neg }, { v: `${m.entrada || '—'} a ${m.salida || '—'}, ${diasTxt(m.dias).toLowerCase()}` }]);
+      unir('B', 'F'); unir('H', 'J'); fila([{ v: 'Trabajador:', s: X.neg }, { v: m.nombre, s: X.neg }, null, null, null, null, { v: 'Área:', s: X.neg }, { v: m.area || '—' }]);
+      unir('B', 'C'); unir('E', 'F'); unir('H', 'J'); fila([{ v: 'No. empleado:', s: X.neg }, { v: m.num_empleado || '—' }, null, { v: 'Puesto:', s: X.neg }, { v: m.puesto || 'Docente' }, null, { v: 'Horario:', s: X.neg }, { v: `${m.entrada || '—'} a ${m.salida || '—'}, ${diasTxt(m.dias).toLowerCase()}` }]);
       R++;
-      fila(['Fecha', 'Día', 'Entrada registrada', 'Salida registrada', 'Entrada considerada', 'Horas trabajadas', 'Tiempo extra', 'Retardo (min)', 'Incidencia / observaciones'].map(v => ({ v, s: X.enc })), 30);
+      fila(['Fecha', 'Día', 'Entrada registrada', 'Salida registrada', 'Entrada considerada', 'Salida considerada', 'Horas trabajadas', 'Tiempo extra', 'Retardo (min)', 'Incidencia / observaciones'].map(v => ({ v, s: X.enc })), 30);
       const d0 = R + 1;
       for (const { n, d, v } of filasM) {
         const a = col => `${q}!${col}${n}`;
         fila([{ f: a('C'), v: xDate(d.k), s: X.fecha }, { f: a('D'), v: DIAS[parseKey(d.k).getDay()], s: X.centro },
           { f: `IF(${a('H')}="","",${a('H')})`, v: d.e ? xTime(d.e) : '', s: X.horaP }, { f: `IF(${a('I')}="","",${a('I')})`, v: d.s ? xTime(d.s) : '', s: X.horaP },
-          { f: a('J'), v: v.J == null ? '' : v.J / 1440, s: X.horaSP }, { f: a('K'), v: v.K == null ? '' : v.K / 1440, s: X.durP }, { f: a('L'), v: v.L == null ? '' : v.L / 1440, s: X.durP },
+          { f: a('J'), v: v.J == null ? '' : v.J / 1440, s: X.horaSP }, { f: a('S'), v: v.S == null ? '' : v.S / 1440, s: X.horaP }, { f: a('K'), v: v.K == null ? '' : v.K / 1440, s: X.durP }, { f: a('L'), v: v.L == null ? '' : v.L / 1440, s: X.durP },
           { f: `IF(${a('M')}>0,${a('M')},"")`, v: v.M > 0 ? v.M : '', s: X.entP },
           { f: `${a('O')}&IF(${a('P')}<>""," · "&${a('P')},"")`, v: v.O + (d.nota ? ' · ' + d.nota : ''), s: X.ajuste }]);
       }
       const d1 = R;
       const tf = (col, val, st) => d1 >= d0 ? { f: `SUM(${col}${d0}:${col}${d1})`, v: val, s: st } : { v: val, s: st };
-      unir('A', 'E'); fila([{ v: 'Totales del periodo', s: X.txtT }, { v: '', s: X.txtT }, { v: '', s: X.txtT }, { v: '', s: X.txtT }, { v: '', s: X.txtT },
-        tf('F', tot.min / 1440, X.durT), tf('G', tot.extra / 1440, X.durT), tf('H', tot.minRet, X.entT), { v: '', s: X.txtT }]);
+      unir('A', 'F'); fila([{ v: 'Totales del periodo', s: X.txtT }, { v: '', s: X.txtT }, { v: '', s: X.txtT }, { v: '', s: X.txtT }, { v: '', s: X.txtT }, { v: '', s: X.txtT },
+        tf('G', tot.min / 1440, X.durT), tf('H', tot.extra / 1440, X.durT), tf('I', tot.minRet, X.entT), { v: '', s: X.txtT }]);
       const rs = col => `${qr}!${col}${resFila}`;
-      unir('A', 'I'); fila([{ f: `"Días laborables: "&${rs('F')}&"   ·   Asistencias: "&${rs('G')}&"   ·   Faltas: "&${rs('J')}&"   ·   Retardos: "&${rs('H')}&"   ·   Justificadas: "&${rs('K')}&"   ·   Sin salida: "&${rs('L')}`,
+      unir('A', 'J'); fila([{ f: `"Días laborables: "&${rs('F')}&"   ·   Asistencias: "&${rs('G')}&"   ·   Faltas: "&${rs('J')}&"   ·   Retardos: "&${rs('H')}&"   ·   Justificadas: "&${rs('K')}&"   ·   Sin salida: "&${rs('L')}`,
         v: `Días laborables: ${tot.lab}   ·   Asistencias: ${tot.asis}   ·   Faltas: ${tot.faltas}   ·   Retardos: ${tot.ret}   ·   Justificadas: ${tot.just}   ·   Sin salida: ${tot.sinS}`, s: X.neg }], 20);
-      unir('A', 'I'); fila([{ v: `Las horas las registra el servidor del checador (hora de Durango) cuando el trabajador escanea el QR. Las horas trabajadas se cuentan dentro de su horario: el tiempo antes de su hora de entrada y después de su hora de salida no cuenta. Tolerancia de entrada: ${c.tolerancia} min.`, s: X.nota }], 28);
-      unir('A', 'I'); fila([{ v: 'Manifiesto que los registros anteriores corresponden a mis horas de entrada y salida de este periodo.', s: X.nota }]);
+      unir('A', 'J'); fila([{ v: `Las horas las registra el servidor del checador (hora de Durango) cuando el trabajador escanea el QR. Las horas trabajadas se cuentan dentro de su horario: el tiempo antes de su hora de entrada no cuenta, y después de su hora de salida solo cuenta el tiempo extra autorizado ("Salida considerada"). Tolerancia de entrada: ${c.tolerancia} min.`, s: X.nota }], 28);
+      unir('A', 'J'); fila([{ v: 'Manifiesto que los registros anteriores corresponden a mis horas de entrada y salida de este periodo.', s: X.nota }]);
       R += 2;
-      unir('A', 'D'); unir('F', 'I'); fila([{ v: '______________________________', s: X.centroL }, null, null, null, null, { v: '______________________________', s: X.centroL }]);
-      unir('A', 'D'); unir('F', 'I'); fila([{ v: 'Firma del trabajador', s: X.centroB }, null, null, null, null, { v: 'Firma del patrón o representante', s: X.centroB }]);
+      unir('A', 'D'); unir('F', 'J'); fila([{ v: '______________________________', s: X.centroL }, null, null, null, null, { v: '______________________________', s: X.centroL }]);
+      unir('A', 'D'); unir('F', 'J'); fila([{ v: 'Firma del trabajador', s: X.centroB }, null, null, null, null, { v: 'Firma del patrón o representante', s: X.centroB }]);
       unir('A', 'D'); fila([{ v: m.nombre, s: X.centroL }]);
       h.saltos.push(R); R++;
     }
@@ -1587,9 +1621,9 @@
       const res = nuevaHoja(nombreHoja('Resumen' + tag)), det = nuevaHoja(nombreHoja('Entradas' + tag));
       det.color = 'FF1E3A6B';
       // --- Entradas ---
-      encabezadoXL(det, pt, p, 17, true);
-      det.filas[7] = ['No. empleado', 'Maestro', 'Fecha', 'Día', 'Tipo de día', 'Entrada programada', 'Salida programada', 'Entrada (escaneo)', 'Salida (escaneo)', 'Entrada que cuenta', 'Horas trabajadas', 'Tiempo extra', 'Retardo (min)', 'Justificado', 'Estado', 'Observaciones', 'Área'].map(v => ({ v, s: X.enc }));
-      det.alto[7] = 40; det.cols = [9, 34, 11, 6, 16, 10.5, 10.5, 10.5, 10.5, 10.5, 10.5, 9, 9, 10.5, 26, 32, 15];
+      encabezadoXL(det, pt, p, 19, true);
+      det.filas[7] = ['No. empleado', 'Maestro', 'Fecha', 'Día', 'Tipo de día', 'Entrada programada', 'Salida programada', 'Entrada (escaneo)', 'Salida (escaneo)', 'Entrada que cuenta', 'Horas trabajadas', 'Tiempo extra', 'Retardo (min)', 'Justificado', 'Estado', 'Observaciones', 'Área', 'Extra autorizado (min)', 'Salida considerada'].map(v => ({ v, s: X.enc }));
+      det.alto[7] = 40; det.cols = [9, 34, 11, 6, 16, 10.5, 10.5, 10.5, 10.5, 10.5, 10.5, 9, 9, 10.5, 26, 32, 15, 11, 10.5];
       let r = 8; const bloques = [];
       for (const m of ms) {
         const ini = r, filasM = [], tot = { lab: 0, asis: 0, ret: 0, minRet: 0, faltas: 0, just: 0, sinS: 0, ant: 0, min: 0, extra: 0 };
@@ -1597,18 +1631,21 @@
           const general = (D().periodos || []).find(x => !x.maestros && x.desde <= d.k && d.k <= x.hasta);
           const tipo = d.inhabil ? 'Inhábil' + (general && general.motivo ? ': ' + general.motivo : '') : !d.laborable ? 'Descanso' : (!d.e && d.k === hoy) ? 'Hoy (sin registro aún)' : 'Laborable';
           const just = !!d.j, F = toMin(d.prog), G = toMin(d.progS), H = toMin(d.e), I = toMin(d.s);
-          const ss = segEntrada(m.id, d.k), v = calcFila(tipo, F, G, H, I, just, d.k, hoy, c.tolerancia, ss), n = r + 1, a = col => col + n;
+          const ex = extraDe(m.id, d.k), aut = ex && ex.autorizado ? (ex.minutos == null ? Math.max(0, (I || 0) - (G || 0)) : ex.minutos) : 0;
+          const ss = segEntrada(m.id, d.k), v = calcFila(tipo, F, G, H, I, just, d.k, hoy, c.tolerancia, ss, aut), n = r + 1, a = col => col + n;
           filasM.push({ n, d, v });
           det.filas[r] = [
             { v: m.num_empleado || '', s: X.centro }, { v: m.nombre, s: X.txt }, { v: xDate(d.k), s: X.fecha }, { v: DIAS[parseKey(d.k).getDay()], s: X.centro }, { v: tipo, s: X.txt },
             { v: xTime(d.prog), s: X.horaE }, { v: xTime(d.progS), s: X.horaE }, { v: xTime(d.e), s: X.horaE }, { v: xTime(d.s), s: X.horaE },
             { f: `IF(${a('H')}="","",IF(AND(${a('E')}="Laborable",${a('F')}<>"",ROUND((${a('F')}-${a('H')})*1440,0)>${MARGEN_ANTES}),${a('F')}-${60 - ss}/86400,${a('H')}))`, v: v.J == null ? '' : v.J / 1440, s: X.horaCS },
-            { f: `IF(OR(${a('J')}="",${a('I')}=""),"",MAX(0,INT((IF(AND(${a('E')}="Laborable",${a('G')}<>""),MIN(${a('I')},${a('G')}),${a('I')})-IF(AND(${a('E')}="Laborable",${a('F')}<>""),MAX(${a('J')},${a('F')}),${a('J')}))*1440+0.0001))/1440)`, v: v.K == null ? '' : v.K / 1440, s: X.durC },
+            { f: `IF(OR(${a('J')}="",${a('I')}=""),"",MAX(0,INT((IF(AND(${a('E')}="Laborable",${a('G')}<>""),MIN(${a('I')},${a('G')}+N(${a('R')})/1440),${a('I')})-IF(AND(${a('E')}="Laborable",${a('F')}<>""),MAX(${a('J')},${a('F')}),${a('J')}))*1440+0.0001))/1440)`, v: v.K == null ? '' : v.K / 1440, s: X.durC },
             { f: `IF(${a('K')}="","",IF(${a('E')}<>"Laborable",${a('K')},IF(OR(${a('F')}="",${a('G')}=""),0,MAX(0,${a('K')}-(${a('G')}-${a('F')})))))`, v: v.L == null ? '' : v.L / 1440, s: X.durC },
             { f: `IF(OR(${a('E')}<>"Laborable",${a('H')}="",${a('F')}=""),0,IF(ROUND((${a('H')}-${a('F')})*1440,0)>$G$4,ROUND((${a('H')}-${a('F')})*1440,0),0))`, v: v.M, s: X.entC },
             { v: just ? 'Sí' : '', s: X.txtEc },
             { f: `IF(${a('E')}<>"Laborable",${a('E')}&IF(${a('H')}<>""," · asistió",""),IF(${a('H')}="",IF(${a('N')}="Sí","Justificada","Falta"),IF(${a('M')}>0,IF(${a('N')}="Sí","Retardo justificado","Retardo "&${a('M')}&" min"),"A tiempo")&IF(AND(${a('I')}="",${a('C')}<$J$4)," / sin salida","")&IF(AND(${a('I')}<>"",${a('G')}<>"",${a('I')}<${a('G')})," / salida anticipada","")))`, v: v.O, s: X.txtC },
-            { v: d.nota || '', s: X.txtE }, { v: m.area || '', s: X.txt }
+            { v: d.nota || '', s: X.txtE }, { v: m.area || '', s: X.txt },
+            { v: aut > 0 ? aut : null, s: X.entE },
+            { f: `IF(${a('I')}="","",IF(AND(${a('E')}="Laborable",${a('G')}<>""),MIN(${a('I')},${a('G')}+N(${a('R')})/1440),${a('I')}))`, v: v.S == null ? '' : v.S / 1440, s: X.horaC }
           ];
           if (tipo === 'Laborable') tot.lab++;
           if (H != null) tot.asis++;
@@ -1623,7 +1660,7 @@
         bloques.push({ m, ini: ini + 1, fin: r, tot, filasM });
       }
       const ultDet = Math.max(r, 9);
-      det.freeze = { r: 8, c: 2 }; det.filtro = `A8:Q${ultDet}`; det.titulos = 8;
+      det.freeze = { r: 8, c: 2 }; det.filtro = `A8:S${ultDet}`; det.titulos = 8;
       det.valid.push({ ref: `N9:N${ultDet + 200}`, lista: '"Sí,No"' });
       // --- Resumen ---
       encabezadoXL(res, pt, p, 16, false);
@@ -1676,7 +1713,7 @@
       ['h', 'Cómo se calculan las horas'],
       ['p', '• Entrada que cuenta: si el trabajador checa hasta 5 minutos antes de su entrada, cuenta la hora tal cual. Si checa más temprano, cuenta un minuto antes de su entrada (ej. programada 07:30, escaneó 07:00 → cuenta entre 07:29:00 y 07:29:59). La hora real queda en "Entrada (escaneo)".'],
       ['p', '• Horas trabajadas: se cuentan solo dentro de su horario. Desde su hora de entrada (o desde que llegó, si llegó tarde) hasta su hora de salida (o hasta que salió, si salió antes). Lo de antes de la entrada y después de la salida no cuenta: así, si alguien olvida checar y lo hace tarde, no se le suma tiempo.'],
-      ['p', '• Tiempo extra: en días laborables no se cuenta solo (la salida se toma hasta su hora de salida). En días de descanso o inhábiles todo lo trabajado cuenta como extra. Si alguien sí trabajó tiempo extra autorizado, anótalo en Observaciones.'],
+      ['p', '• Tiempo extra: si alguien checa su salida después de su horario, solo cuenta lo que el contador autorizó en el panel (columna “Extra autorizado (min)”). Sin autorización, la “Salida considerada” es su hora de salida. En días de descanso o inhábiles todo lo trabajado cuenta como extra.'],
       ['p', '• Retardo: minutos después de la entrada programada, solo cuando pasan la tolerancia (celda amarilla "Tolerancia" arriba de la hoja Entradas).'], [],
       ['h', 'Cómo corregir o justificar'],
       ['p', '1. Revisar → Desproteger hoja → escribe la contraseña.'],
@@ -1813,6 +1850,17 @@
           await op('bio_exento', { id, valor: k === '1' }, k === '1' ? 'Autorizado a checar sin Face ID / huella' : 'Se le volverá a pedir Face ID / huella');
         break;
       }
+      case 'extraSi': case 'extraNo': {
+        const m = maestroById(id), inp = document.getElementById(`exm_${id}_${k}`);
+        const d = resumen(m, S.periodo, indices()).dias.find(x => x.k === k);
+        let minutos = inp ? parseInt(inp.value, 10) : (d ? d.excedente : 0);
+        if (act === 'extraSi' && !inp) { const r = prompt(`¿Cuántos minutos de tiempo extra autorizas a ${m.nombre} el ${fmtDay(k)}? (checó ${d ? d.excedente : '?'} min después de su salida)`, d ? d.excedente : ''); if (r == null) break; minutos = parseInt(r, 10); }
+        if (act === 'extraSi' && !(minutos > 0)) { toast('Escribe los minutos a autorizar'); break; }
+        const motivo = act === 'extraSi' ? (prompt('Motivo (opcional), por ejemplo “junta de padres”:', '') || '') : '';
+        await op('extra_decidir', { maestro_id: id, fecha: k, autorizado: act === 'extraSi', minutos, motivo }, act === 'extraSi' ? `Autorizados ${minutos} min de tiempo extra` : 'No autorizado: su salida se toma a su hora de salida');
+        break;
+      }
+      case 'extraQuitar': await op('extra_quitar', { maestro_id: id, fecha: k }, 'Regresó a pendiente'); break;
       case 'bioReset': if (confirm('¿Restablecer el Face ID / huella de este celular? En su siguiente checada se le pedirá registrarlo otra vez.')) await op('bio_reset', { id }, 'Face ID / huella restablecido'); break;
       case 'altaAbrir': S.altaAbierta = S.altaAbierta === id ? null : id; render(); break;
       case 'altaCerrar': S.altaAbierta = null; render(); break;
