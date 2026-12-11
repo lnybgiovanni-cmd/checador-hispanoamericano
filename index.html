@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-ver" content="20261211104413">
+<meta name="app-ver" content="20261211104646">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.webmanifest">
@@ -363,7 +363,7 @@
   function guardarVista() { ls.set('chk_vista', JSON.stringify({ t: Date.now(), tab: S.tab, periodo: S.periodo, sel: S.sel, patronFiltro: S.patronFiltro, areaFiltro: S.areaFiltro, dia: S.dia })); }
   function cerrarSesionLocal(msg) { ss.set('chk_cache', null); ls.set('chk_vista', null); S.token = null; S.yo = null; S.data = null; ls.set('chk_token', null); ls.set('chk_yo', null); S.loginErr = msg || null; render(); }
   // ---------- versión del panel y actualización completa ----------
-  const APP_VER = "20261211104413";
+  const APP_VER = "20261211104646";
   async function versionPublicada() {
     try { const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }); const t = await r.text(); const m = t.match(/name="app-ver" content="([^"]+)"/); return m ? m[1] : null; } catch (e) { return null; }
   }
@@ -463,7 +463,8 @@
     if (s) {
       const eCalc = entradaQueCuenta(m.id, k, laborable, toMin(prog), toMin(e)); // si llegó más de 5 min antes, cuenta desde 1 min antes de su entrada
       const desde = (laborable && prog) ? Math.max(eCalc, toMin(prog)) : eCalc; // lo que llegue antes de su hora de entrada no cuenta
-      info.trabajado = Math.max(0, Math.floor(toMin(s) - desde + 1e-6));
+      const hasta = (laborable && progS) ? Math.min(toMin(s), toMin(progS)) : toMin(s); // después de su hora de salida no cuenta (puede ser que olvidó checar)
+      info.trabajado = Math.max(0, Math.floor(hasta - desde + 1e-6));
       if (progS && toMin(s) < toMin(progS)) info.anticipada = true;
       const jornada = (prog && progS) ? toMin(progS) - toMin(prog) : null;
       if (jornada != null && info.trabajado > jornada) info.extra = info.trabajado - jornada;
@@ -1504,7 +1505,8 @@
     const lab = tipo === 'Laborable';
     const J = H == null ? null : (lab && F != null && F - H > MARGEN_ANTES ? F - 1 + ss / 60 : H);
     const desde = J == null ? null : (lab && F != null ? Math.max(J, F) : J);   // antes de su hora de entrada no cuenta
-    const K = (J == null || I == null) ? null : Math.max(0, Math.floor(I - desde + 1e-6));
+    const hasta = I == null ? null : (lab && G != null ? Math.min(I, G) : I);   // después de su hora de salida no cuenta
+    const K = (J == null || I == null) ? null : Math.max(0, Math.floor(hasta - desde + 1e-6));
     const L = K == null ? null : (!lab ? K : (F == null || G == null) ? 0 : Math.max(0, K - (G - F)));
     const dif = (lab && H != null && F != null) ? H - F : 0;
     const M = dif > tol ? dif : 0;
@@ -1562,7 +1564,7 @@
       const rs = col => `${qr}!${col}${resFila}`;
       unir('A', 'I'); fila([{ f: `"Días laborables: "&${rs('F')}&"   ·   Asistencias: "&${rs('G')}&"   ·   Faltas: "&${rs('J')}&"   ·   Retardos: "&${rs('H')}&"   ·   Justificadas: "&${rs('K')}&"   ·   Sin salida: "&${rs('L')}`,
         v: `Días laborables: ${tot.lab}   ·   Asistencias: ${tot.asis}   ·   Faltas: ${tot.faltas}   ·   Retardos: ${tot.ret}   ·   Justificadas: ${tot.just}   ·   Sin salida: ${tot.sinS}`, s: X.neg }], 20);
-      unir('A', 'I'); fila([{ v: `Las horas las registra el servidor del checador (hora de Durango) cuando el trabajador escanea el QR. Las horas trabajadas se cuentan a partir de su hora de entrada: el tiempo antes de esa hora no cuenta. Tolerancia de entrada: ${c.tolerancia} min.`, s: X.nota }], 28);
+      unir('A', 'I'); fila([{ v: `Las horas las registra el servidor del checador (hora de Durango) cuando el trabajador escanea el QR. Las horas trabajadas se cuentan dentro de su horario: el tiempo antes de su hora de entrada y después de su hora de salida no cuenta. Tolerancia de entrada: ${c.tolerancia} min.`, s: X.nota }], 28);
       unir('A', 'I'); fila([{ v: 'Manifiesto que los registros anteriores corresponden a mis horas de entrada y salida de este periodo.', s: X.nota }]);
       R += 2;
       unir('A', 'D'); unir('F', 'I'); fila([{ v: '______________________________', s: X.centroL }, null, null, null, null, { v: '______________________________', s: X.centroL }]);
@@ -1601,7 +1603,7 @@
             { v: m.num_empleado || '', s: X.centro }, { v: m.nombre, s: X.txt }, { v: xDate(d.k), s: X.fecha }, { v: DIAS[parseKey(d.k).getDay()], s: X.centro }, { v: tipo, s: X.txt },
             { v: xTime(d.prog), s: X.horaE }, { v: xTime(d.progS), s: X.horaE }, { v: xTime(d.e), s: X.horaE }, { v: xTime(d.s), s: X.horaE },
             { f: `IF(${a('H')}="","",IF(AND(${a('E')}="Laborable",${a('F')}<>"",ROUND((${a('F')}-${a('H')})*1440,0)>${MARGEN_ANTES}),${a('F')}-${60 - ss}/86400,${a('H')}))`, v: v.J == null ? '' : v.J / 1440, s: X.horaCS },
-            { f: `IF(OR(${a('J')}="",${a('I')}=""),"",MAX(0,INT((${a('I')}-IF(AND(${a('E')}="Laborable",${a('F')}<>""),MAX(${a('J')},${a('F')}),${a('J')}))*1440+0.0001))/1440)`, v: v.K == null ? '' : v.K / 1440, s: X.durC },
+            { f: `IF(OR(${a('J')}="",${a('I')}=""),"",MAX(0,INT((IF(AND(${a('E')}="Laborable",${a('G')}<>""),MIN(${a('I')},${a('G')}),${a('I')})-IF(AND(${a('E')}="Laborable",${a('F')}<>""),MAX(${a('J')},${a('F')}),${a('J')}))*1440+0.0001))/1440)`, v: v.K == null ? '' : v.K / 1440, s: X.durC },
             { f: `IF(${a('K')}="","",IF(${a('E')}<>"Laborable",${a('K')},IF(OR(${a('F')}="",${a('G')}=""),0,MAX(0,${a('K')}-(${a('G')}-${a('F')})))))`, v: v.L == null ? '' : v.L / 1440, s: X.durC },
             { f: `IF(OR(${a('E')}<>"Laborable",${a('H')}="",${a('F')}=""),0,IF(ROUND((${a('H')}-${a('F')})*1440,0)>$G$4,ROUND((${a('H')}-${a('F')})*1440,0),0))`, v: v.M, s: X.entC },
             { v: just ? 'Sí' : '', s: X.txtEc },
@@ -1673,8 +1675,8 @@
       ['p', '• Bitácora: cambios hechos en el sistema que afectan el periodo (altas, bajas, horarios, vacaciones y permisos).'], [],
       ['h', 'Cómo se calculan las horas'],
       ['p', '• Entrada que cuenta: si el trabajador checa hasta 5 minutos antes de su entrada, cuenta la hora tal cual. Si checa más temprano, cuenta un minuto antes de su entrada (ej. programada 07:30, escaneó 07:00 → cuenta entre 07:29:00 y 07:29:59). La hora real queda en "Entrada (escaneo)".'],
-      ['p', '• Horas trabajadas = Salida (escaneo) − su hora de entrada programada (o la entrada real si llegó después). Los minutos antes de su hora de entrada no cuentan.'],
-      ['p', '• Tiempo extra = lo trabajado arriba de la jornada programada. En días de descanso o inhábiles todo lo trabajado cuenta como extra.'],
+      ['p', '• Horas trabajadas: se cuentan solo dentro de su horario. Desde su hora de entrada (o desde que llegó, si llegó tarde) hasta su hora de salida (o hasta que salió, si salió antes). Lo de antes de la entrada y después de la salida no cuenta: así, si alguien olvida checar y lo hace tarde, no se le suma tiempo.'],
+      ['p', '• Tiempo extra: en días laborables no se cuenta solo (la salida se toma hasta su hora de salida). En días de descanso o inhábiles todo lo trabajado cuenta como extra. Si alguien sí trabajó tiempo extra autorizado, anótalo en Observaciones.'],
       ['p', '• Retardo: minutos después de la entrada programada, solo cuando pasan la tolerancia (celda amarilla "Tolerancia" arriba de la hoja Entradas).'], [],
       ['h', 'Cómo corregir o justificar'],
       ['p', '1. Revisar → Desproteger hoja → escribe la contraseña.'],
