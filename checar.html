@@ -745,6 +745,7 @@
     try {
       const j = await api({ accion: 'chk_previo', t: T });
       if (j.r && j.r.estado === 'vencido') { ss.set('chk_t', null); pintarResultado({ r: { estado: 'vencido' } }); return; }
+      if (j.r && j.r.estado === 'aviso') { ss.set('chk_t', null); ponerLogo(j.area); pintarResultado(j); return; }
       info = j; ponerLogo(j.area);
       if (info.pedir_gps && watchId == null && !fix) iniciarGPS();
       pintar();
@@ -769,7 +770,7 @@
     try {
       const j = await api({ accion: 'chk_marcar', t: T, lat: fix ? fix.lat : null, lng: fix ? fix.lng : null, acc: fix ? fix.acc : null, ...(bio ? { bio } : {}) });
       resultado = j; pintarResultado(j);
-      if (j.r && ['entrada', 'salida', 'salida_act', 'ya_entrada', 'ya_salida', 'baja', 'bloqueado', 'vencido', 'fuera_red'].includes(j.r.estado)) { detenerGPS(); ss.set('chk_t', null); }
+      if (j.r && ['aviso', 'entrada', 'salida', 'salida_act', 'ya_entrada', 'ya_salida', 'baja', 'bloqueado', 'vencido', 'fuera_red'].includes(j.r.estado)) { detenerGPS(); ss.set('chk_t', null); }
     } catch (e) { resultado = { error: e.message }; pintarResultado(resultado); }
     finally { enviando = false; }
   }
@@ -777,6 +778,7 @@
     const r = j.r || {}, f = may(j.fecha || (info && info.fecha) || '');
     const lugar = r.lugar && r.distancia != null ? `<div class="lugar">📍 ${esc(r.lugar)} · a ${dist(r.distancia)}</div>` : '';
     switch (r.estado) {
+      case 'aviso': return { t: 'info', i: '📢', titulo: esc(r.titulo || 'AVISO'), f, nombre: r.nombre, lineas: [esc(r.texto || '')] };
       case 'vencido': return { t: 'info', i: '📷', titulo: 'VUELVE A ESCANEAR', lineas: ['Este registro ya se usó o pasaron más de 10 minutos.', 'Escanea otra vez el código QR de la entrada.'] };
       case 'bio_requerido': return { t: 'bad', i: '🔒', titulo: 'FALTA VERIFICAR', f, lineas: [`Para registrar tu asistencia confirma con ${NOMBRE_BIO}.`], retry: true };
       case 'bio_fallo': return { t: 'bad', i: '🔒', titulo: 'NO SE PUDO VERIFICAR', f, lineas: [esc(r.motivo || 'No se confirmó tu identidad.')], retry: true };
